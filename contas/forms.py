@@ -1,6 +1,7 @@
 """Formulários de conta do allauth com os rótulos no padrão do site (sem ':' no final)."""
 
 from allauth.account import forms as af
+from django import forms
 
 
 class _SemDoisPontos:
@@ -39,3 +40,37 @@ class NovaSenhaForm(_SemDoisPontos, af.ResetPasswordKeyForm):
 
 class AdicionarEmailForm(_SemDoisPontos, af.AddEmailForm):
     pass
+
+
+class ExcluirContaForm(_SemDoisPontos, forms.Form):
+    """Confirmação em dois passos: a palavra EXCLUIR e, quando a conta tem senha, a senha."""
+
+    senha = forms.CharField(
+        label="Senha", required=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+    confirmacao = forms.CharField(
+        label="Para confirmar, digite EXCLUIR",
+        widget=forms.TextInput(attrs={"autocomplete": "off", "autocapitalize": "characters"}),
+    )
+
+    def __init__(self, *args, usuario, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.usuario = usuario
+        self.pede_senha = usuario.has_usable_password()
+        if self.pede_senha:
+            self.fields["senha"].required = True
+        else:
+            del self.fields["senha"]
+
+    def clean_confirmacao(self):
+        valor = self.cleaned_data["confirmacao"].strip()
+        if valor.upper() != "EXCLUIR":
+            raise forms.ValidationError("Digite a palavra EXCLUIR para confirmar.")
+        return valor
+
+    def clean_senha(self):
+        senha = self.cleaned_data["senha"]
+        if not self.usuario.check_password(senha):
+            raise forms.ValidationError("Senha incorreta.")
+        return senha

@@ -667,3 +667,7 @@ a.linha-link { display: flex; align-items: center; gap: 12px; width: 100%; color
 .texto-legal a { color: var(--cedula); }
 .rodape-legal { text-align: center; margin-top: 1.5rem; font-size: 0.875rem; }
 .rodape-legal a, .legal-cadastro a { color: var(--cedula); }
+
+/* ---------- Excluir conta ---------- */
+.link-perigo { text-align: center; margin: 1.25rem 0 .75rem; font-size: 0.9375rem; }
+.link-perigo a { color: var(--erro); }

@@ -5,12 +5,16 @@ from zoneinfo import ZoneInfo
 from allauth.mfa.models import Authenticator
 
 from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.db import connection
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils import timezone
 
+from contas.exclusao import excluir_conta
+from contas.forms import ExcluirContaForm
 from faturas.forms import RegistrarForm
 from faturas.resumo import resumo_inicio
 from faturas.servicos import hoje_do_usuario
@@ -46,6 +50,17 @@ def _saudacao(usuario) -> str:
 @require_safe
 def conta(request):
     return render(request, "paginas/conta.html")
+
+
+@login_required
+def excluir_conta_view(request):
+    form = ExcluirContaForm(request.POST or None, usuario=request.user)
+    if request.method == "POST" and form.is_valid():
+        excluir_conta(request.user)
+        logout(request)  # a sessão não aponta mais para ninguém
+        messages.success(request, "Sua conta e todos os seus dados foram excluídos.")
+        return redirect("inicio")
+    return render(request, "paginas/excluir_conta.html", {"form": form})
 
 
 @login_required

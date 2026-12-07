@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block titulo %}Excluir conta · Site Finanças{% endblock %}
+{% block titulo_topo %}<h1 class="topo-titulo">Excluir conta</h1>{% endblock %}
+{% block topo_direita %}<a class="link-acao" href="{% url 'conta' %}">Voltar</a>{% endblock %}
+
+{% block conteudo %}
+  <p class="intro">Isso apaga sua conta e <strong>tudo que está nela</strong>: cartões, faturas, compras, estornos e o histórico. Não dá para desfazer.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <section class="grupo">
+      {% if form.pede_senha %}{% include "faturas/partes/campo.html" with campo=form.senha %}{% endif %}
+      {% include "faturas/partes/campo.html" with campo=form.confirmacao %}
+    </section>
+    <div class="acoes-form">
+      <button type="submit" class="btn-perigo btn-cheio">Excluir minha conta para sempre</button>
+      <a class="btn btn-texto btn-cheio" href="{% url 'conta' %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

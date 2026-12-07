@@ -28,6 +28,8 @@
     <li><a href="{% url 'privacidade' %}">{% icone "livro" %}Política de privacidade{% icone "seta_dir" "ic seta" %}</a></li>
   </ul>
 
+  <p class="link-perigo"><a href="{% url 'excluir_conta' %}">Excluir minha conta</a></p>
+
   <form method="post" action="{% url 'account_logout' %}">
     {% csrf_token %}
     <button type="submit" class="btn-contorno btn-cheio">{% icone "sair" %}Sair</button>

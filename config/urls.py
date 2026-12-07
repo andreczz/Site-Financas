@@ -14,6 +14,7 @@ urlpatterns = [
     path("privacidade/", views.privacidade, name="privacidade"),
     path("conta/", views.conta, name="conta"),
     path("conta/seguranca/", views.seguranca, name="seguranca"),
+    path("conta/excluir/", views.excluir_conta_view, name="excluir_conta"),
     path("fatura/", include("faturas.urls")),
     path("contas/", include("allauth.urls")),
     # Endereço do painel administrativo não óbvio, para reduzir tentativas automáticas.
