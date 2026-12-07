@@ -14,8 +14,8 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 | 5a. Novo visual (símbolo, cores, menu inferior, cartões desenhados) | ✅ Concluída |
 | 5b. Personalizar cartão: banco, cor, textura, troca de datas, fechamento "X dias antes do vencimento" | ✅ Concluída |
 | 5c. Início com resumos (gadgets, fase A) | ✅ Concluída |
-| 6. Metas e alertas, correções e estornos | Próxima |
-| 7. Publicação gratuita para testes | — |
+| 6. Metas e alertas, correções e estornos | ✅ Concluída |
+| 7. Publicação gratuita para testes | Próxima |
 | 8. Gadgets fase B (modo de edição) | — |
 
 ## Decisões combinadas

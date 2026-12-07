@@ -96,6 +96,7 @@
             {% endif %}
             {% if c.data != hoje|date:"d/m/Y" %}<div><dt>Data</dt><dd>{{ c.data }}</dd></div>{% endif %}
           </dl>
+          {% if c.alerta %}<p class="alerta-meta {{ c.alerta.nivel }}">{% icone "alerta" %}<span>{{ c.alerta.texto }}</span></p>{% endif %}
           {% if c.duvida_fechamento %}
             <p class="nota">Compra no dia do fechamento: confira em qual fatura o banco lançou.</p>
           {% endif %}
@@ -108,6 +109,26 @@
           <ul>{% for e in registro.erros %}<li>{% if e.linha %}<kbd>{{ e.linha }}</kbd>: {% endif %}{{ e.motivo }}</li>{% endfor %}</ul>
         </div>
       {% endif %}
+    </section>
+  {% endif %}
+
+  {% if estornos_pendentes %}
+    <section class="pendentes" aria-labelledby="titulo-pendentes">
+      {% icone "alerta" %}
+      <div>
+        <p id="titulo-pendentes"><strong>Estorno{{ estornos_pendentes|pluralize }} pendente{{ estornos_pendentes|pluralize }}</strong> neste cartão. Confirme quando aparecer{{ estornos_pendentes|pluralize:"em" }} na fatura do banco.</p>
+        <ul>
+          {% for e in estornos_pendentes %}
+            <li>
+              <a href="{% url 'faturas:compra' e.compra_id %}">{{ e.descricao }}</a> <strong>{{ e.valor_centavos|brl }}</strong>
+              <form method="post" action="{% url 'faturas:estorno_confirmar' e.pk %}">
+                {% csrf_token %}<input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+                <button type="submit" class="link-acao">Apareceu na fatura</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
     </section>
   {% endif %}
 
@@ -130,20 +151,35 @@
     {% if lancamentos %}
       <ol class="linhas">
         {% for p in lancamentos %}
-          <li>
+          <li><a class="linha-link" href="{% url 'faturas:compra' p.compra_id %}">
             <span class="cat">{% icone p.compra.categoria|icone_categoria:p.compra.subcategoria %}</span>
             <span class="l-desc">
               <strong>{{ p.compra.descricao }}{% if p.compra.parcelada %} <span class="parcela">{{ p.numero }}/{{ p.compra.quantidade_parcelas }}</span>{% endif %}</strong>
               <small>{{ p.compra.data_compra|date:"d/m" }}, {{ p.compra.categoria }}{% if p.compra.subcategoria %} — {{ p.compra.subcategoria }}{% endif %}</small>
             </span>
             <span class="l-valor">{{ p.valor_centavos|brl }}</span>
-          </li>
+          </a></li>
         {% endfor %}
       </ol>
     {% else %}
       <p class="vazio-lista">Nenhuma compra nesta fatura ainda.</p>
     {% endif %}
   </section>
+
+  {% if estornos_fatura %}
+    <section class="bloco-estornos" aria-labelledby="titulo-estornos">
+      <h2 id="titulo-estornos" class="lista-titulo">Estornos nesta fatura</h2>
+      <ol class="linhas">
+        {% for e in estornos_fatura %}
+          <li><a class="linha-link" href="{% if e.compra_id %}{% url 'faturas:compra' e.compra_id %}{% else %}#{% endif %}">
+            <span class="cat">{% icone "seta_esq" %}</span>
+            <span class="l-desc"><strong>{{ e.descricao }}</strong><small>{{ e.confirmado_em|date:"d/m" }}, estorno</small></span>
+            <span class="l-valor credito">− {{ e.valor_centavos|brl }}</span>
+          </a></li>
+        {% endfor %}
+      </ol>
+    </section>
+  {% endif %}
 {% endblock %}
 
 {% block scripts %}

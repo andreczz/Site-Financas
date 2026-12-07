@@ -193,8 +193,12 @@ class Fatura(models.Model):
     def total_compras_centavos(self) -> int:
         return self.parcelas.aggregate(total=Sum("valor_centavos"))["total"] or 0
 
+    def total_estornos_centavos(self) -> int:
+        return self.estornos.aggregate(total=Sum("valor_centavos"))["total"] or 0
+
     def total_centavos(self) -> int:
-        return self.saldo_inicial_centavos + self.total_compras_centavos()
+        """Saldo inicial + parcelas − estornos confirmados nesta fatura."""
+        return self.saldo_inicial_centavos + self.total_compras_centavos() - self.total_estornos_centavos()
 
 
 class CompraQuerySet(DoUsuarioQuerySet):
@@ -214,6 +218,8 @@ class Compra(models.Model):
     # Compra feita no dia do fechamento: a fatura indicada é uma previsão.
     duvida_fechamento = models.BooleanField(default=False)
     registrado_em = models.DateTimeField(auto_now_add=True)
+    # Excluída: some das faturas (as parcelas são apagadas), mas fica no histórico.
+    cancelada_em = models.DateTimeField(null=True, blank=True)
 
     objects = CompraQuerySet.as_manager()
 
@@ -251,3 +257,55 @@ class Parcela(models.Model):
 
     def __str__(self) -> str:
         return f"{self.compra.descricao} {self.numero}/{self.compra.quantidade_parcelas}"
+
+
+class EstornoQuerySet(DoUsuarioQuerySet):
+    campo_dono = "cartao__usuario"
+
+
+class Estorno(models.Model):
+    """Dinheiro que volta para o cartão. É um registro à parte: a compra original não muda.
+
+    Pendente: a loja prometeu, mas ainda não apareceu na fatura (não abate o total).
+    Confirmado: apareceu na fatura `fatura` e abate o total dela.
+    """
+
+    cartao = models.ForeignKey(Cartao, on_delete=models.PROTECT, related_name="estornos")
+    compra = models.ForeignKey(Compra, on_delete=models.PROTECT, null=True, blank=True, related_name="estornos")
+    fatura = models.ForeignKey(Fatura, on_delete=models.PROTECT, null=True, blank=True, related_name="estornos")
+    descricao = models.CharField(max_length=120)
+    valor_centavos = models.BigIntegerField(validators=[MinValueValidator(1), MaxValueValidator(LIMITE_VALOR_CENTAVOS)])
+    registrado_em = models.DateTimeField(auto_now_add=True)
+    confirmado_em = models.DateField(null=True, blank=True)
+
+    objects = EstornoQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["-registrado_em"]
+        constraints = [
+            models.CheckConstraint(condition=Q(valor_centavos__gt=0), name="estorno_valor_positivo"),
+            models.CheckConstraint(
+                condition=Q(fatura__isnull=True, confirmado_em__isnull=True)
+                | Q(fatura__isnull=False, confirmado_em__isnull=False),
+                name="estorno_confirmado_tem_fatura",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Estorno {self.descricao}"
+
+    @property
+    def pendente(self) -> bool:
+        return self.fatura_id is None
+
+
+class HistoricoCompra(models.Model):
+    """O que mudou numa compra: correções, exclusão e estornos. Só leitura para a pessoa."""
+
+    compra = models.ForeignKey(Compra, on_delete=models.CASCADE, related_name="historico")
+    quando = models.DateTimeField(auto_now_add=True)
+    acao = models.CharField(max_length=20)
+    detalhes = models.JSONField(default=list)  # lista de frases ("Valor: R$ 50,00 → R$ 45,00")
+
+    class Meta:
+        ordering = ["-quando", "-pk"]

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% load visual %}
+
+{% block titulo %}Corrigir compra · Site Finanças{% endblock %}
+{% block titulo_topo %}<h1 class="topo-titulo">Corrigir compra</h1>{% endblock %}
+{% block topo_direita %}<a class="link-acao" href="{% url 'faturas:compra' compra.pk %}">Voltar</a>{% endblock %}
+
+{% block conteudo %}
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="erros">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+    <section class="grupo">
+      {% include "faturas/partes/campo.html" with campo=form.descricao %}
+      <div class="dupla">
+        {% include "faturas/partes/campo.html" with campo=form.valor antes="R$" %}
+        {% include "faturas/partes/campo.html" with campo=form.quantidade_parcelas %}
+      </div>
+      <div class="dupla">
+        {% include "faturas/partes/campo.html" with campo=form.data_compra %}
+        {% include "faturas/partes/campo.html" with campo=form.cartao %}
+      </div>
+      {% include "faturas/partes/campo.html" with campo=form.categoria %}
+    </section>
+    <p class="dica">As parcelas são refeitas com os dados novos. O que mudou fica no histórico da compra.</p>
+    <div class="acoes-form">
+      <button type="submit" class="btn-cheio">Salvar correção</button>
+      <a class="btn btn-texto btn-cheio" href="{% url 'faturas:compra' compra.pk %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

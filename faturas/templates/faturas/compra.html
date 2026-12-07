@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load dinheiro visual %}
+
+{% block titulo %}{{ compra.descricao }} · Site Finanças{% endblock %}
+{% block titulo_topo %}<h1 class="topo-titulo">Compra</h1>{% endblock %}
+{% block topo_direita %}<a class="link-acao" href="{% url 'faturas:painel' %}?cartao={{ compra.cartao.apelido }}">Voltar</a>{% endblock %}
+
+{% block conteudo %}
+  <article class="extrato compra-cabecalho">
+    <div class="conf-topo">
+      <span class="cat">{% icone compra.categoria|icone_categoria:compra.subcategoria %}</span>
+      <div>
+        <h2>{{ compra.descricao }}{% if compra.cancelada_em %} <span class="sit sit-fechada">excluída</span>{% endif %}</h2>
+        <small>{{ compra.categoria }}{% if compra.subcategoria %} — {{ compra.subcategoria }}{% endif %}</small>
+      </div>
+      <span class="conf-valor">{{ compra.valor_total_centavos|brl }}</span>
+    </div>
+    <dl class="ext-datas">
+      <div>{% icone "cal_fecha" %}<dt>Data</dt><dd>{{ compra.data_compra|date:"d/m/Y" }}</dd></div>
+      <div>{% icone "cartoes" %}<dt>Cartão</dt><dd>@{{ compra.cartao.apelido }}</dd></div>
+      {% if compra.parcelada %}<div>{% icone "camadas" %}<dt>Parcelas</dt><dd>{{ compra.quantidade_parcelas }}x</dd></div>{% endif %}
+      {% if estornado %}<div>{% icone "seta_esq" %}<dt>Estornado</dt><dd>{{ estornado|brl }}</dd></div>{% endif %}
+    </dl>
+    {% if compra.duvida_fechamento and not compra.cancelada_em %}<p class="nota">Compra no dia do fechamento: confira em qual fatura o banco lançou.</p>{% endif %}
+  </article>
+
+  {% if not compra.cancelada_em %}
+    <div class="acoes-compra">
+      <a class="btn btn-tonal" href="{% url 'faturas:compra_corrigir' compra.pk %}">{% icone "lapis" %}Corrigir</a>
+      {% if pode_estornar %}<a class="btn btn-contorno" href="{% url 'faturas:compra_estornar' compra.pk %}">{% icone "seta_esq" %}Estorno</a>{% endif %}
+      <a class="link-acao perigo" href="{% url 'faturas:compra_excluir' compra.pk %}">Excluir</a>
+    </div>
+  {% endif %}
+
+  {% if parcelas %}
+    <section class="bloco">
+      <h2 class="lista-titulo">Em quais faturas entra</h2>
+      <ol class="linhas">
+        {% for p in parcelas %}
+          <li>
+            <span class="l-desc"><strong>{% if compra.parcelada %}Parcela {{ p.numero }}/{{ compra.quantidade_parcelas }}{% else %}À vista{% endif %}</strong>
+              <small>Fatura que vence em {{ p.fatura.vencimento|date:"d/m/Y" }}</small></span>
+            <span class="l-valor">{{ p.valor_centavos|brl }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  {% endif %}
+
+  {% if estornos %}
+    <section class="bloco">
+      <h2 class="lista-titulo">Estornos</h2>
+      <ol class="linhas">
+        {% for e in estornos %}
+          <li>
+            <span class="l-desc"><strong>{% if e.pendente %}Pendente{% else %}Na fatura de {{ e.fatura.vencimento|date:"m/Y" }}{% endif %}</strong>
+              <small>{% if e.pendente %}Ainda não apareceu na fatura do banco.{% else %}Apareceu em {{ e.confirmado_em|date:"d/m/Y" }}.{% endif %}</small>
+              <span class="acoes-linha">
+                {% if e.pendente %}
+                  <form method="post" action="{% url 'faturas:estorno_confirmar' e.pk %}">{% csrf_token %}<button type="submit" class="link-acao">Apareceu na fatura</button></form>
+                {% endif %}
+                <form method="post" action="{% url 'faturas:estorno_excluir' e.pk %}">{% csrf_token %}<button type="submit" class="link-acao suave">Remover</button></form>
+              </span>
+            </span>
+            <span class="l-valor credito">− {{ e.valor_centavos|brl }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  {% endif %}
+
+  {% if historico %}
+    <section class="bloco">
+      <h2 class="lista-titulo">Histórico</h2>
+      <ol class="historico">
+        <li><small>{{ compra.registrado_em|date:"d/m/Y H:i" }}</small>Registrada.</li>
+        {% for h in historico reversed %}
+          <li><small>{{ h.quando|date:"d/m/Y H:i" }}</small>{% for frase in h.detalhes %}{{ frase }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</li>
+        {% endfor %}
+      </ol>
+    </section>
+  {% endif %}
+{% endblock %}

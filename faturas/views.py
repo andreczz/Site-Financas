@@ -17,9 +17,10 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from nucleo.ciclos import ConfigCartao, ConfiguracaoInvalida, ciclo_posterior, enquadrar_compra
 
+from .correcoes import alerta_de_meta
 from .bancos import BANCOS, CORES_CLARAS, ESCOLHAS_BANCO
 from .forms import NovoCartaoForm, PersonalizarCartaoForm, RegistrarForm
-from .models import Cartao, Fatura, Parcela
+from .models import Cartao, Estorno, Fatura, Parcela
 from .servicos import (
     cadastrar_cartao, definir_cartao_padrao, hoje_do_usuario, personalizar_cartao, registrar_texto,
     simular_troca,
@@ -78,6 +79,8 @@ def _dados_da_fatura(cartao, hoje, ref):
         fatura__cartao=cartao, fatura__vencimento__gt=atual.vencimento
     ).aggregate(t=Sum("valor_centavos"))["t"] or 0
 
+    estornos_fatura = list(fatura.estornos.all()) if fatura else []
+    estornos_pendentes = list(Estorno.objects.filter(cartao=cartao, fatura__isnull=True).select_related("compra"))
     meta = cartao.meta_centavos
     anterior = ciclo_posterior(linha, ciclo, -1)
     seguinte = ciclo_posterior(linha, ciclo, 1)
@@ -88,6 +91,8 @@ def _dados_da_fatura(cartao, hoje, ref):
         "total": total,
         "saldo_inicial": fatura.saldo_inicial_centavos if fatura else 0,
         "lancamentos": lancamentos,
+        "estornos_fatura": estornos_fatura,
+        "estornos_pendentes": estornos_pendentes,
         "comprometido_futuro": comprometido,
         "meta": meta,
         "meta_percentual": (total * 100 // meta) if meta else None,
@@ -182,7 +187,13 @@ def _resumo(r) -> dict:
         "meta": meta,
         "meta_disponivel": (meta - r.total_fatura_depois) if meta else None,
         "meta_percentual": (r.total_fatura_depois * 100 // meta) if meta else None,
+        "alerta": _alerta(r.total_fatura_antes, r.total_fatura_depois, meta),
     }
+
+
+def _alerta(antes, depois, meta):
+    alerta = alerta_de_meta(antes, depois, meta)
+    return {"texto": alerta.texto, "nivel": alerta.nivel} if alerta else None
 
 
 # ---------- Cartões ----------

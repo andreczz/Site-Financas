@@ -15,6 +15,15 @@
   {% else %}
     <p class="saudacao">{{ saudacao }}. {% if resumo.faturas|length > 1 %}Suas faturas abertas somam{% else %}Sua fatura aberta está em{% endif %} <strong>{{ resumo.total_aberto|brl }}</strong>.</p>
 
+    {% if resumo.avisos or resumo.estornos_pendentes %}
+      <div class="avisos-inicio" aria-live="polite">
+        {% for aviso, nivel in resumo.avisos %}<p class="alerta-meta {{ nivel }}">{% icone "alerta" %}<span>{{ aviso }}</span></p>{% endfor %}
+        {% if resumo.estornos_pendentes %}
+          <p class="alerta-meta">{% icone "seta_esq" %}<span>{{ resumo.estornos_pendentes }} estorno{{ resumo.estornos_pendentes|pluralize }} pendente{{ resumo.estornos_pendentes|pluralize }} ({{ resumo.valor_estornos_pendentes|brl }}). Confirme na fatura do cartão quando aparecer{{ resumo.estornos_pendentes|pluralize:"em" }}.</span></p>
+        {% endif %}
+      </div>
+    {% endif %}
+
     <div class="grade-gadgets">
       <section class="gadget g-m" aria-labelledby="g-registro">
         <h2 class="g-topo" id="g-registro">{% icone "fatura" "ic g-ic" %}Registro rápido</h2>

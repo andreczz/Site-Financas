@@ -6,6 +6,7 @@ from django import forms
 
 from nucleo.dinheiro import ValorInvalido, formatar_brl, texto_para_centavos
 
+from nucleo.categorias import Categoria, categoria_por_texto, todas_as_categorias
 from nucleo.ciclos import MAX_DIAS_ANTES
 
 from .bancos import ESCOLHAS_BANCO, ESCOLHAS_COR, TEXTURAS, deduzir_banco, nome_do_banco
@@ -110,8 +111,8 @@ class _CamposDoCartao(SemDoisPontos, forms.Form):
         initial=Cartao.NoDiaDoFechamento.SEGUINTE,
         widget=forms.RadioSelect,
     )
-    meta = CampoDinheiro(label="Meta por fatura")
-    limite = CampoDinheiro(label="Limite do banco")
+    meta = CampoDinheiro(label="Meta por fatura", help_text="Quanto você quer gastar. Os alertas usam a meta.")
+    limite = CampoDinheiro(label="Limite do banco", help_text="O que o banco libera. Não é meta de gastos.")
 
     def clean(self):
         dados = super().clean()
@@ -186,3 +187,71 @@ class PersonalizarCartaoForm(_CamposDoCartao):
 def _como_texto(centavos):
     """1500,00 -> '1.500,00' (como a pessoa digitaria)."""
     return formatar_brl(centavos).replace("R$ ", "") if centavos else ""
+
+
+class CorrigirCompraForm(SemDoisPontos, forms.Form):
+    descricao = forms.CharField(label="Descrição", max_length=120)
+    valor = CampoDinheiro(label="Valor total", required=True)
+    quantidade_parcelas = forms.IntegerField(
+        label="Parcelas", min_value=1, max_value=48, widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
+    )
+    data_compra = forms.DateField(label="Data da compra", widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"))
+    cartao = forms.ModelChoiceField(label="Cartão", queryset=Cartao.objects.none(), empty_label=None)
+    categoria = forms.ChoiceField(label="Categoria")
+
+    def __init__(self, *args, usuario, compra, hoje, **kwargs):
+        kwargs.setdefault("initial", {
+            "descricao": compra.descricao,
+            "valor": _como_texto(compra.valor_total_centavos),
+            "quantidade_parcelas": compra.quantidade_parcelas,
+            "data_compra": compra.data_compra,
+            "cartao": compra.cartao,
+            "categoria": str(Categoria(compra.categoria, compra.subcategoria or None)),
+        })
+        super().__init__(*args, **kwargs)
+        self.hoje = hoje
+        self.fields["cartao"].queryset = Cartao.objects.do_usuario(usuario)
+        self.fields["cartao"].label_from_instance = lambda c: f"@{c.apelido}"
+        self.fields["categoria"].choices = [(str(c), str(c)) for c in todas_as_categorias()]
+
+    def clean_data_compra(self):
+        data = self.cleaned_data["data_compra"]
+        if data > self.hoje:
+            raise forms.ValidationError("A data da compra não pode ser futura.")
+        return data
+
+    def clean_categoria(self):
+        categoria = categoria_por_texto(self.cleaned_data["categoria"])
+        if categoria is None:
+            raise forms.ValidationError("Escolha uma categoria da lista.")
+        return categoria
+
+
+class EstornoForm(SemDoisPontos, forms.Form):
+    SITUACOES = [
+        ("pendente", "Ainda não apareceu na fatura"),
+        ("apareceu", "Já apareceu na fatura"),
+    ]
+    valor = CampoDinheiro(label="Valor do estorno", required=True)
+    situacao = forms.ChoiceField(label="Situação", choices=SITUACOES, initial="pendente", widget=forms.RadioSelect)
+    data = forms.DateField(
+        label="Data em que apareceu", required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        help_text="Define em qual fatura o estorno abate.",
+    )
+
+    def __init__(self, *args, hoje, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.hoje = hoje
+        self.fields["data"].initial = hoje
+
+    def clean(self):
+        dados = super().clean()
+        if dados.get("situacao") == "apareceu":
+            data = dados.get("data") or self.hoje
+            if data > self.hoje:
+                self.add_error("data", "A data não pode ser futura.")
+            dados["data"] = data
+        else:
+            dados["data"] = None
+        return dados

@@ -7,11 +7,12 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
 
+from django.db import models
 from django.db.models import Sum
 
 from nucleo.ciclos import Ciclo
 
-from .models import Cartao, Fatura, Parcela
+from .models import Cartao, Estorno, Fatura, Parcela
 
 MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 
@@ -27,6 +28,18 @@ class FaturaDoCartao:
     @property
     def meta_percentual(self) -> int | None:
         return self.total * 100 // self.meta if self.meta else None
+
+    @property
+    def aviso(self) -> str:
+        """Frase curta para o Início quando a fatura está perto ou acima da meta (90% ou mais)."""
+        p = self.meta_percentual
+        if p is None or p < 90:
+            return ""
+        if self.total > self.meta:
+            return f"@{self.cartao.apelido} passou da meta."
+        if p >= 100:
+            return f"@{self.cartao.apelido} atingiu a meta."
+        return f"@{self.cartao.apelido} já usou {p}% da meta."
 
     @property
     def nivel(self) -> str:
@@ -62,6 +75,13 @@ class ResumoInicio:
     vencimentos: list[Vencimento] = field(default_factory=list)
     meses_futuros: list[MesFuturo] = field(default_factory=list)
     total_futuro: int = 0
+    estornos_pendentes: int = 0
+    valor_estornos_pendentes: int = 0
+
+    @property
+    def avisos(self) -> list[tuple[str, str]]:
+        """(frase, nível): vermelho ao atingir ou passar da meta; âmbar entre 90% e 99%."""
+        return [(f.aviso, f.nivel or "atencao") for f in self.faturas if f.aviso]
 
     @property
     def total_aberto(self) -> int:
@@ -80,6 +100,13 @@ def _totais_por_vencimento(cartoes) -> dict[tuple[int, date], int]:
     )
     for s in somas:
         totais[(s["fatura__cartao_id"], s["fatura__vencimento"])] += s["t"]
+    estornos = (
+        Estorno.objects.filter(cartao__in=cartoes, fatura__isnull=False)
+        .values("fatura__cartao_id", "fatura__vencimento")
+        .annotate(t=Sum("valor_centavos"))
+    )
+    for e in estornos:
+        totais[(e["fatura__cartao_id"], e["fatura__vencimento"])] -= e["t"]
     return totais
 
 
@@ -115,6 +142,11 @@ def resumo_inicio(usuario, hoje: date, meses: int = 3) -> ResumoInicio:
             if cartao_id == cartao.pk and vencimento > aberta.vencimento and total:
                 futuros[(vencimento.year, vencimento.month)] += total
                 resumo.total_futuro += total
+
+    pendentes = Estorno.objects.filter(cartao__in=cartoes, fatura__isnull=True).aggregate(
+        n=models.Count("pk"), t=Sum("valor_centavos"),
+    )
+    resumo.estornos_pendentes, resumo.valor_estornos_pendentes = pendentes["n"], pendentes["t"] or 0
 
     resumo.vencimentos.sort(key=lambda v: v.data)
     resumo.vencimentos = resumo.vencimentos[:4]

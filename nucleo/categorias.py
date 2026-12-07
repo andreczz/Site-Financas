@@ -129,3 +129,14 @@ def categorizar(descricao: str) -> Categoria:
         if f" {palavra} " in alvo:
             return _PALAVRAS[palavra]
     return NAO_CATEGORIZADO
+
+
+def todas_as_categorias() -> list[Categoria]:
+    """Lista de categorias conhecidas, em ordem alfabética, com 'Não categorizado' no fim."""
+    unicas = sorted(set(_PALAVRAS.values()), key=lambda c: (c.nome, c.subcategoria or ""))
+    return unicas + [NAO_CATEGORIZADO]
+
+
+def categoria_por_texto(texto: str) -> Categoria | None:
+    """'Alimentação — Delivery' -> Categoria('Alimentação', 'Delivery'); desconhecida -> None."""
+    return next((c for c in todas_as_categorias() if str(c) == texto), None)
