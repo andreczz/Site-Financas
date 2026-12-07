@@ -36,7 +36,7 @@ def _registrar(categoria: Categoria, *palavras: str) -> None:
 _registrar(Categoria(_ALIM, "Delivery"), "ifood", "rappi", "ze delivery", "delivery")
 _registrar(
     Categoria(_ALIM, "Restaurantes"),
-    "restaurante", "almoco", "jantar", "churrascaria", "pizzaria", "rodizio", "bar",
+    "restaurante", "almoco", "jantar", "churrascaria", "pizzaria", "rodizio",
 )
 _registrar(
     Categoria(_ALIM, "Supermercado"),
@@ -74,7 +74,7 @@ _registrar(
 _registrar(
     Categoria("Entretenimento e lazer"),
     "cinema", "show", "ingresso", "teatro", "parque", "museu", "balada",
-    "bebida", "bebidas", "cerveja", "chopp", "chope", "drink", "drinks", "vinho",
+    "bebida", "bebidas", "cerveja", "chopp", "chope", "drink", "drinks", "vinho", "bar",
 )
 _registrar(
     Categoria("Saúde"),

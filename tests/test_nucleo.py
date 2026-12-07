@@ -129,6 +129,7 @@ def test_categorias_mais_especificas_vencem():
     assert str(categorizar("Xbox Game Pass")) == "Games — Assinaturas de jogos"
     assert str(categorizar("Xbox")) == "Games — Consoles e acessórios"
     assert str(categorizar("Farmácia São João")) == "Saúde"
+    assert str(categorizar("Bar do Zé")) == "Entretenimento e lazer"
     assert categorizar("coisa estranha") == NAO_CATEGORIZADO
 
 
