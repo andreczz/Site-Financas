@@ -10,6 +10,8 @@ from django.utils.safestring import mark_safe
 
 from nucleo.dinheiro import formatar_brl
 
+from faturas.bancos import classes_visuais, deduzir_banco
+
 register = template.Library()
 
 SIMBOLO = (
@@ -60,6 +62,7 @@ ICONES = {
     "mais": '<path d="M12 5v14M5 12h14"/>',
     "lapis": '<path d="M5 19l1-4L16 5l3 3L9 18z"/><path d="m14 7 3 3"/>',
     "estrela": '<path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.3L12 16l-4.9 2.6 1.1-5.3-4-3.7 5.4-.6z"/>',
+    "paleta": '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.9 1.4-1.9-.5-1.2.3-2.6 1.7-2.6H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.3" r="1"/><circle cx="14.5" cy="7.3" r="1"/>',
     "chevron": '<path d="m6 9 6 6 6-6"/>',
     "brilho": '<path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
     "alerta": '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.2v.3"/>',
@@ -124,18 +127,17 @@ def icone_categoria(categoria, subcategoria=""):
 
 @register.filter
 def estilo_cartao(cartao):
-    """Classe de cor do cartão. Provisório: deduzido do nome do banco.
-    A escolha de banco e cor pela pessoa vem na próxima etapa."""
-    if isinstance(cartao, dict):
-        nome = cartao.get("instituicao", "")
-    else:
-        nome = getattr(cartao, "instituicao", "")
-    nome = (nome or "").lower()
-    if "nubank" in nome or nome in {"nu", "nu bank"}:
-        return "cor-nubank"
-    if "xp" in nome:
-        return "cor-xp"
-    return "cor-padrao"
+    """Classes de cor e textura do cartão desenhado (aceita cartão ou dicionário da prévia)."""
+    def campo(nome):
+        return (cartao.get(nome, "") if isinstance(cartao, dict) else getattr(cartao, nome, "")) or ""
+    banco = campo("banco") or deduzir_banco(campo("instituicao"))
+    return classes_visuais(banco, campo("cor"), campo("textura"))
+
+
+@register.filter
+def classe_cor(chave):
+    """Classe da amostra de cor numa lista de opções."""
+    return f"cor-{chave}"
 
 
 @register.filter

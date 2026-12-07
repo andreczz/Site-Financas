@@ -4,8 +4,11 @@ from zoneinfo import available_timezones
 
 from django import forms
 
-from nucleo.dinheiro import ValorInvalido, texto_para_centavos
+from nucleo.dinheiro import ValorInvalido, formatar_brl, texto_para_centavos
 
+from nucleo.ciclos import MAX_DIAS_ANTES
+
+from .bancos import ESCOLHAS_BANCO, ESCOLHAS_COR, TEXTURAS, deduzir_banco, nome_do_banco
 from .models import Cartao
 from .servicos import TAMANHO_MAXIMO_TEXTO
 
@@ -70,15 +73,31 @@ class SemDoisPontos:
         super().__init__(*args, **kwargs)
 
 
-class NovoCartaoForm(SemDoisPontos, forms.Form):
+class _CamposDoCartao(SemDoisPontos, forms.Form):
+    """Campos comuns ao cadastro e à personalização do cartão."""
+
+    TIPOS_FECHAMENTO = [("dia", "Num dia fixo do mês"), ("antes", "Alguns dias antes do vencimento")]
+
     apelido = forms.CharField(
         max_length=30,
-        help_text="Curto, para digitar depois do @. Ex.: xp, nubank.",
-        widget=forms.TextInput(attrs={"autocapitalize": "none", "autocomplete": "off"}),
+        help_text="Curto, para digitar depois da compra. Ex.: uber 20 @xp",
+        widget=forms.TextInput(attrs={"autocapitalize": "none", "autocomplete": "off", "spellcheck": "false"}),
     )
-    instituicao = forms.CharField(label="Banco", max_length=60)
+    banco = forms.ChoiceField(choices=[("", "Escolha o banco")] + ESCOLHAS_BANCO, required=False)
+    instituicao = forms.CharField(
+        label="Nome do banco", max_length=60, required=False,
+        help_text="Só quando o banco não está na lista.",
+    )
+    tipo_fechamento = forms.ChoiceField(
+        label="A fatura fecha", choices=TIPOS_FECHAMENTO, initial="dia", required=False,
+        widget=forms.RadioSelect,
+    )
     dia_fechamento = forms.IntegerField(
-        label="Fechamento", min_value=1, max_value=31,
+        label="Fechamento", min_value=1, max_value=31, required=False,
+        widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
+    )
+    dias_antes_vencimento = forms.IntegerField(
+        label="Dias antes", min_value=1, max_value=MAX_DIAS_ANTES, required=False,
         widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
     )
     dia_vencimento = forms.IntegerField(
@@ -93,28 +112,77 @@ class NovoCartaoForm(SemDoisPontos, forms.Form):
     )
     meta = CampoDinheiro(label="Meta por fatura")
     limite = CampoDinheiro(label="Limite do banco")
+
+    def clean(self):
+        dados = super().clean()
+        banco = dados.get("banco") or deduzir_banco(dados.get("instituicao", ""))
+        dados["banco"] = banco
+        if banco == "outro" and not (dados.get("instituicao") or "").strip():
+            self.add_error("instituicao", "Escreva o nome do banco.")
+        elif banco != "outro":
+            dados["instituicao"] = nome_do_banco(banco)
+        if dados.get("tipo_fechamento") == "antes":
+            if not dados.get("dias_antes_vencimento") and "dias_antes_vencimento" not in self.errors:
+                self.add_error("dias_antes_vencimento", "Informe quantos dias antes do vencimento a fatura fecha.")
+            dados["dia_fechamento"] = None
+        else:
+            dados["tipo_fechamento"] = "dia"
+            if not dados.get("dia_fechamento") and "dia_fechamento" not in self.errors:
+                self.add_error("dia_fechamento", "Informe o dia do fechamento.")
+            dados["dias_antes_vencimento"] = None
+        return dados
+
+    def dados_do_cartao(self) -> dict:
+        d = self.cleaned_data
+        return {
+            "apelido": d["apelido"],
+            "banco": d["banco"],
+            "instituicao": d.get("instituicao", ""),
+            "dia_fechamento": d["dia_fechamento"],
+            "dias_antes_vencimento": d["dias_antes_vencimento"],
+            "dia_vencimento": d["dia_vencimento"],
+            "compras_no_dia_do_fechamento": d["compras_no_dia_do_fechamento"],
+            "meta_centavos": d["meta"],
+            "limite_centavos": d["limite"],
+        }
+
+
+class NovoCartaoForm(_CamposDoCartao):
     saldo_inicial = CampoDinheiro(
         label="Valor atual da fatura",
         help_text="O que a fatura já tem hoje, antes de você começar a registrar aqui.",
     )
 
 
-class EditarCartaoForm(SemDoisPontos, forms.ModelForm):
-    meta = CampoDinheiro(label="Meta por fatura")
-    limite = CampoDinheiro(label="Limite do banco")
+class PersonalizarCartaoForm(_CamposDoCartao):
+    cor = forms.ChoiceField(choices=ESCOLHAS_COR, required=False, widget=forms.RadioSelect)
+    textura = forms.ChoiceField(choices=TEXTURAS, widget=forms.RadioSelect)
 
-    class Meta:
-        model = Cartao
-        fields = ["instituicao"]
-        labels = {"instituicao": "Banco"}
-
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, cartao, **kwargs):
+        kwargs.setdefault("initial", {
+            "apelido": cartao.apelido,
+            "banco": cartao.banco,
+            "instituicao": "" if cartao.instituicao == nome_do_banco(cartao.banco) else cartao.instituicao,
+            "cor": cartao.cor,
+            "textura": cartao.textura,
+            "tipo_fechamento": "antes" if cartao.dias_antes_vencimento else "dia",
+            "dia_fechamento": cartao.dia_fechamento,
+            "dias_antes_vencimento": cartao.dias_antes_vencimento,
+            "dia_vencimento": cartao.dia_vencimento,
+            "compras_no_dia_do_fechamento": cartao.compras_no_dia_do_fechamento,
+            "meta": _como_texto(cartao.meta_centavos),
+            "limite": _como_texto(cartao.limite_centavos),
+        })
         super().__init__(*args, **kwargs)
-        for campo, valor in (("meta", self.instance.meta_centavos), ("limite", self.instance.limite_centavos)):
-            if valor:
-                self.initial[campo] = f"{valor // 100},{valor % 100:02d}"
+        self.fields["apelido"].help_text = "Compras antigas continuam no cartão. Só muda o que você digita depois do @."
 
-    def save(self, commit=True):
-        self.instance.meta_centavos = self.cleaned_data["meta"]
-        self.instance.limite_centavos = self.cleaned_data["limite"]
-        return super().save(commit)
+    def dados_do_cartao(self) -> dict:
+        dados = super().dados_do_cartao()
+        dados["cor"] = self.cleaned_data["cor"]
+        dados["textura"] = self.cleaned_data["textura"]
+        return dados
+
+
+def _como_texto(centavos):
+    """1500,00 -> '1.500,00' (como a pessoa digitaria)."""
+    return formatar_brl(centavos).replace("R$ ", "") if centavos else ""

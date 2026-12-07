@@ -3,20 +3,76 @@
 
 {% block titulo %}{{ titulo }} · Site Finanças{% endblock %}
 {% block titulo_topo %}<h1 class="topo-titulo">{{ titulo }}</h1>{% endblock %}
+{% block topo_direita %}{% if cartao %}<a class="link-acao" href="{% url 'faturas:cartoes' %}">Voltar</a>{% endif %}{% endblock %}
 
 {% block conteudo %}
   <div class="previa">{% include "faturas/partes/cartao_visual.html" with c=previa mini=True %}</div>
 
-  <form method="post" novalidate>
+  <form method="post" novalidate id="form-cartao">
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="erros">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
 
     {% if cartao %}
-      {# Edição: as datas não mudam aqui; a troca de datas com aviso vem em "Personalizar cartão". #}
       <section class="grupo">
-        <h2 class="grupo-titulo">{% icone "cartoes" %}Identificação</h2>
-        {% include "faturas/partes/campo.html" with campo=form.instituicao %}
+        <h2 class="grupo-titulo">{% icone "paleta" %}Aparência</h2>
+        <fieldset class="campo">
+          <legend>Cor</legend>
+          <div class="amostras">
+            {% for opcao in form.cor %}
+              <label class="amostra" title="{{ opcao.choice_label }}">
+                {{ opcao.tag }}<span class="{% if opcao.data.value %}{{ opcao.data.value|classe_cor }}{% else %}{{ previa|estilo_cartao }}{% endif %}"{% if not opcao.data.value %} data-cor-do-banco{% endif %}></span>
+                <span class="visualmente-oculto">{{ opcao.choice_label }}</span>
+              </label>
+            {% endfor %}
+          </div>
+          <p class="dica">A primeira é a cor do banco. Troque se quiser diferenciar cartões do mesmo banco.</p>
+        </fieldset>
+        <fieldset class="campo">
+          <legend>Textura</legend>
+          <div class="segmentado">
+            {% for opcao in form.textura %}<label>{{ opcao.tag }}{{ opcao.choice_label }}</label>{% endfor %}
+          </div>
+        </fieldset>
       </section>
+    {% endif %}
+
+    <section class="grupo">
+      <h2 class="grupo-titulo">{% icone "cartoes" %}Identificação</h2>
+      {% include "faturas/partes/campo.html" with campo=form.apelido antes="@" %}
+      {% include "faturas/partes/campo.html" with campo=form.banco %}
+      <div data-so-outro>{% include "faturas/partes/campo.html" with campo=form.instituicao %}</div>
+    </section>
+
+    <section class="grupo">
+      <h2 class="grupo-titulo">{% icone "cal_vence" %}Ciclo da fatura</h2>
+      <fieldset class="campo">
+        <legend>{{ form.tipo_fechamento.label }}</legend>
+        {% for opcao in form.tipo_fechamento %}
+          <label class="opcao">{{ opcao.tag }}<span>{{ opcao.choice_label }}</span></label>
+        {% endfor %}
+      </fieldset>
+      <div class="dupla">
+        <div data-tipo="dia">{% include "faturas/partes/campo.html" with campo=form.dia_fechamento antes="dia" %}</div>
+        <div data-tipo="antes">{% include "faturas/partes/campo.html" with campo=form.dias_antes_vencimento %}</div>
+        {% include "faturas/partes/campo.html" with campo=form.dia_vencimento antes="dia" %}
+      </div>
+      <fieldset class="campo{% if form.compras_no_dia_do_fechamento.errors %} com-erro{% endif %}">
+        <legend>{{ form.compras_no_dia_do_fechamento.label }}</legend>
+        {% for opcao in form.compras_no_dia_do_fechamento %}
+          <label class="opcao">{{ opcao.tag }}<span>{{ opcao.choice_label }}</span></label>
+        {% endfor %}
+        {% for erro in form.compras_no_dia_do_fechamento.errors %}<p class="erro-campo">{{ erro }}</p>{% endfor %}
+      </fieldset>
+      {% if cartao %}
+        <div class="aviso-mudanca">
+          {% icone "alerta" %}
+          <p><strong>Mudou as datas? Elas valem a partir da fatura seguinte à de {{ fatura_aberta.vencimento|date:"F"|lower }}.</strong>
+            A fatura de {{ fatura_aberta.vencimento|date:"F"|lower }} e as compras já lançadas não mudam. Parcelas futuras passam para as novas datas.</p>
+        </div>
+      {% endif %}
+    </section>
+
+    {% if cartao %}
       <section class="grupo">
         <h2 class="grupo-titulo">{% icone "camadas" %}Meta e limite</h2>
         <div class="dupla">
@@ -24,29 +80,7 @@
           {% include "faturas/partes/campo.html" with campo=form.limite antes="R$" %}
         </div>
       </section>
-      <p class="dica">Os dias de fechamento e vencimento ainda não podem ser alterados. Isso chega na próxima atualização, valendo a partir da fatura seguinte.</p>
     {% else %}
-      <section class="grupo">
-        <h2 class="grupo-titulo">{% icone "cartoes" %}Identificação</h2>
-        {% include "faturas/partes/campo.html" with campo=form.apelido antes="@" %}
-        {% include "faturas/partes/campo.html" with campo=form.instituicao %}
-      </section>
-
-      <section class="grupo">
-        <h2 class="grupo-titulo">{% icone "cal_vence" %}Ciclo da fatura</h2>
-        <div class="dupla">
-          {% include "faturas/partes/campo.html" with campo=form.dia_fechamento antes="dia" %}
-          {% include "faturas/partes/campo.html" with campo=form.dia_vencimento antes="dia" %}
-        </div>
-        <fieldset class="campo{% if form.compras_no_dia_do_fechamento.errors %} com-erro{% endif %}">
-          <legend>{{ form.compras_no_dia_do_fechamento.label }}</legend>
-          {% for opcao in form.compras_no_dia_do_fechamento %}
-            <label class="opcao">{{ opcao.tag }}<span>{{ opcao.choice_label }}</span></label>
-          {% endfor %}
-          {% for erro in form.compras_no_dia_do_fechamento.errors %}<p class="erro-campo">{{ erro }}</p>{% endfor %}
-        </fieldset>
-      </section>
-
       <details class="grupo"{% if form.meta.errors or form.limite.errors or form.saldo_inicial.errors or form.meta.value or form.limite.value or form.saldo_inicial.value %} open{% endif %}>
         <summary>
           <h2 class="grupo-titulo">{% icone "camadas" %}Valores opcionais<span class="exp-seta">{% icone "chevron" %}</span></h2>

@@ -15,7 +15,9 @@ from django.db import models
 from django.db.models import Q, Sum
 
 from nucleo.categorias import normalizar
-from nucleo.ciclos import ConfigCartao
+from nucleo.ciclos import MAX_DIAS_ANTES, Ciclo, ConfigCartao, Linha, RegraAntiga
+
+from .bancos import ESCOLHAS_BANCO, ESCOLHAS_COR, TEXTURAS, classes_visuais
 
 MAX_CARTOES_POR_USUARIO = 20
 LIMITE_VALOR_CENTAVOS = 100_000_000_00  # R$ 100 milhões: só uma trava contra digitação absurda
@@ -50,7 +52,16 @@ class Cartao(models.Model):
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="cartoes")
     apelido = models.CharField(max_length=30, validators=[validar_apelido])
     instituicao = models.CharField("banco ou instituição", max_length=60)
-    dia_fechamento = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(31)])
+    banco = models.CharField(max_length=20, choices=ESCOLHAS_BANCO, default="outro")
+    cor = models.CharField("cor do cartão", max_length=20, choices=ESCOLHAS_COR, blank=True, default="")
+    textura = models.CharField(max_length=10, choices=TEXTURAS, default="lisa")
+    # Fechamento por dia fixo (dia_fechamento) OU um número de dias antes do vencimento.
+    dia_fechamento = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(31)]
+    )
+    dias_antes_vencimento = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(MAX_DIAS_ANTES)]
+    )
     dia_vencimento = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(31)])
     compras_no_dia_do_fechamento = models.CharField(
         max_length=10, choices=NoDiaDoFechamento.choices, default=NoDiaDoFechamento.SEGUINTE
@@ -82,6 +93,12 @@ class Cartao(models.Model):
                 & Q(dia_vencimento__gte=1, dia_vencimento__lte=31),
                 name="dias_do_cartao_validos",
             ),
+            models.CheckConstraint(
+                condition=(Q(dia_fechamento__isnull=False) & Q(dias_antes_vencimento__isnull=True))
+                | (Q(dia_fechamento__isnull=True) & Q(dias_antes_vencimento__gte=1)
+                   & Q(dias_antes_vencimento__lte=MAX_DIAS_ANTES)),
+                name="um_jeito_de_fechar",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -89,12 +106,55 @@ class Cartao(models.Model):
 
     @property
     def config(self) -> ConfigCartao:
+        """Regra atual de datas (sem as regras antigas)."""
         return ConfigCartao(
             dia_fechamento=self.dia_fechamento,
             dia_vencimento=self.dia_vencimento,
             fechamento_vai_para_seguinte=(
                 self.compras_no_dia_do_fechamento == self.NoDiaDoFechamento.SEGUINTE
             ),
+            dias_antes_vencimento=self.dias_antes_vencimento,
+        )
+
+    @property
+    def linha(self) -> Linha:
+        """Todos os ciclos do cartão, inclusive os de datas antigas. Use para enquadrar compras."""
+        antigas = [r.regra for r in self.regras_antigas.all()]
+        return Linha(self.config, antigas)
+
+    @property
+    def classes_visuais(self) -> str:
+        return classes_visuais(self.banco, self.cor, self.textura)
+
+
+class RegraAnterior(models.Model):
+    """Datas que o cartão usava antes de uma troca. Valeram até a fatura `ultimo_vencimento`."""
+
+    cartao = models.ForeignKey(Cartao, on_delete=models.CASCADE, related_name="regras_antigas")
+    dia_fechamento = models.PositiveSmallIntegerField(null=True)
+    dias_antes_vencimento = models.PositiveSmallIntegerField(null=True)
+    dia_vencimento = models.PositiveSmallIntegerField()
+    compras_no_dia_do_fechamento = models.CharField(max_length=10)
+    ultimo_fechamento = models.DateField()
+    ultimo_vencimento = models.DateField()
+    trocada_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["ultimo_vencimento"]
+        constraints = [
+            models.UniqueConstraint(fields=["cartao", "ultimo_vencimento"], name="uma_regra_por_fatura_final"),
+        ]
+
+    @property
+    def regra(self) -> RegraAntiga:
+        return RegraAntiga(
+            ConfigCartao(
+                dia_fechamento=self.dia_fechamento,
+                dia_vencimento=self.dia_vencimento,
+                fechamento_vai_para_seguinte=self.compras_no_dia_do_fechamento == "seguinte",
+                dias_antes_vencimento=self.dias_antes_vencimento,
+            ),
+            Ciclo(self.ultimo_fechamento, self.ultimo_vencimento),
         )
 
 
@@ -119,7 +179,11 @@ class Fatura(models.Model):
     class Meta:
         ordering = ["cartao", "vencimento"]
         constraints = [
-            models.UniqueConstraint(fields=["cartao", "vencimento"], name="uma_fatura_por_vencimento"),
+            # Conferida só no fim da transação: a troca de datas remaneja várias faturas de uma vez.
+            models.UniqueConstraint(
+                fields=["cartao", "vencimento"], name="uma_fatura_por_vencimento",
+                deferrable=models.Deferrable.DEFERRED,
+            ),
             models.CheckConstraint(condition=Q(saldo_inicial_centavos__gte=0), name="saldo_inicial_nao_negativo"),
         ]
 

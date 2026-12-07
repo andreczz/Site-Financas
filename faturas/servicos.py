@@ -17,7 +17,10 @@ from nucleo.dinheiro import formatar_brl
 from nucleo.interpretador import ErroInterpretacao, interpretar
 from nucleo.parcelas import gerar_parcelas
 
-from .models import MAX_CARTOES_POR_USUARIO, Cartao, Compra, Fatura, Parcela, normalizar_apelido
+from .bancos import deduzir_banco, nome_do_banco, textura_padrao
+from .models import (
+    MAX_CARTOES_POR_USUARIO, Cartao, Compra, Fatura, Parcela, RegraAnterior, normalizar_apelido,
+)
 
 TAMANHO_MAXIMO_TEXTO = 5000
 MAX_COMPRAS_POR_MENSAGEM = 50
@@ -49,9 +52,13 @@ def cadastrar_cartao(
     usuario,
     *,
     apelido: str,
-    instituicao: str,
-    dia_fechamento: int,
+    instituicao: str = "",
+    dia_fechamento: int | None = None,
     dia_vencimento: int,
+    banco: str = "",
+    cor: str = "",
+    textura: str = "",
+    dias_antes_vencimento: int | None = None,
     compras_no_dia_do_fechamento: str = Cartao.NoDiaDoFechamento.SEGUINTE,
     limite_centavos: int | None = None,
     meta_centavos: int | None = None,
@@ -68,11 +75,19 @@ def cadastrar_cartao(
     apelido = normalizar_apelido(apelido)
     if Cartao.objects.do_usuario(usuario).filter(apelido=apelido).exists():
         raise ValidationError({"apelido": "Você já tem um cartão com esse apelido."})
+    banco = banco or deduzir_banco(instituicao)
+    instituicao = (instituicao or "").strip() or nome_do_banco(banco)
+    if dias_antes_vencimento:
+        dia_fechamento = None
     cartao = Cartao(
         usuario=usuario,
         apelido=apelido,
-        instituicao=instituicao.strip(),
+        instituicao=instituicao,
+        banco=banco,
+        cor=cor,
+        textura=textura or textura_padrao(banco),
         dia_fechamento=dia_fechamento,
+        dias_antes_vencimento=dias_antes_vencimento or None,
         dia_vencimento=dia_vencimento,
         compras_no_dia_do_fechamento=compras_no_dia_do_fechamento,
         limite_centavos=limite_centavos,
@@ -88,12 +103,97 @@ def cadastrar_cartao(
         if saldo_inicial_centavos < 0:
             raise ValidationError("O saldo inicial não pode ser negativo.")
         referencia = saldo_inicial_referencia or hoje_do_usuario(usuario)
-        fatura = obter_fatura(cartao, enquadrar_compra(cartao.config, referencia).ciclo)
+        fatura = obter_fatura(cartao, enquadrar_compra(cartao.linha, referencia).ciclo)
         fatura.saldo_inicial_centavos = saldo_inicial_centavos
         fatura.saldo_inicial_referencia = referencia
         fatura.full_clean()
         fatura.save()
     return cartao
+
+
+CAMPOS_DO_CICLO = ("dia_fechamento", "dias_antes_vencimento", "dia_vencimento", "compras_no_dia_do_fechamento")
+
+
+@dataclass(frozen=True)
+class TrocaDeDatas:
+    """Resultado de uma troca de datas: a última fatura com as datas antigas e a primeira com as novas."""
+
+    ultima_antiga: Ciclo
+    primeira_nova: Ciclo
+
+
+@transaction.atomic
+def personalizar_cartao(usuario, cartao: Cartao, hoje: date, **dados) -> TrocaDeDatas | None:
+    """Grava aparência, identificação, meta, limite e datas do cartão.
+
+    Troca de datas: a fatura aberta hoje e as anteriores não mudam. As novas
+    datas valem a partir da fatura seguinte. Faturas futuras que já têm
+    parcelas são remanejadas para as novas datas, na mesma ordem.
+    """
+    _garantir_dono(usuario, cartao)
+    original, cartao = cartao, Cartao.objects.select_for_update().get(pk=cartao.pk)
+    try:
+        return _personalizar(cartao, hoje, dados, usuario)
+    finally:
+        original.refresh_from_db()
+
+
+def _personalizar(cartao: Cartao, hoje: date, dados: dict, usuario) -> "TrocaDeDatas | None":
+    if dados.get("dias_antes_vencimento"):
+        dados["dia_fechamento"] = None
+    else:
+        dados["dias_antes_vencimento"] = None
+
+    if "apelido" in dados:
+        dados["apelido"] = normalizar_apelido(dados["apelido"])
+        repetido = Cartao.objects.do_usuario(usuario).filter(apelido=dados["apelido"]).exclude(pk=cartao.pk)
+        if repetido.exists():
+            raise ValidationError({"apelido": "Você já tem um cartão com esse apelido."})
+    if "banco" in dados and not (dados.get("instituicao") or "").strip():
+        dados["instituicao"] = nome_do_banco(dados["banco"]) or cartao.instituicao
+
+    linha_antiga = cartao.linha
+    regra_antiga = cartao.config
+    for campo, valor in dados.items():
+        setattr(cartao, campo, valor)
+    cartao.full_clean()
+    if cartao.config == regra_antiga:
+        cartao.save()
+        return None
+
+    aberta = linha_antiga.enquadrar(hoje).ciclo
+    # Posição de cada fatura futura na sequência antiga (1 = a seguinte à aberta).
+    futuras = list(Fatura.objects.filter(cartao=cartao, vencimento__gt=aberta.vencimento).order_by("vencimento"))
+    posicoes = {}
+    ciclo, passo = aberta, 0
+    while futuras and passo < 600 and len(posicoes) < len(futuras):
+        passo += 1
+        ciclo = linha_antiga.deslocar(ciclo, 1)
+        posicoes[ciclo.vencimento] = passo
+
+    # Se a regra atual ainda não chegou a valer (troca repetida na mesma fatura), só é substituída.
+    ultima = cartao.regras_antigas.order_by("-ultimo_vencimento").first()
+    if not (ultima and ultima.ultimo_vencimento == aberta.vencimento):
+        RegraAnterior.objects.create(
+            cartao=cartao,
+            dia_fechamento=regra_antiga.dia_fechamento,
+            dias_antes_vencimento=regra_antiga.dias_antes_vencimento,
+            dia_vencimento=regra_antiga.dia_vencimento,
+            compras_no_dia_do_fechamento=(
+                Cartao.NoDiaDoFechamento.SEGUINTE if regra_antiga.fechamento_vai_para_seguinte
+                else Cartao.NoDiaDoFechamento.ATUAL
+            ),
+            ultimo_fechamento=aberta.fechamento,
+            ultimo_vencimento=aberta.vencimento,
+        )
+    cartao.save()
+
+    linha_nova = cartao.linha
+    for fatura in futuras:
+        novo = linha_nova.deslocar(aberta, posicoes.get(fatura.vencimento, 1))
+        fatura.fechamento, fatura.vencimento = novo.fechamento, novo.vencimento
+        fatura.save(update_fields=["fechamento", "vencimento"])
+    return TrocaDeDatas(ultima_antiga=aberta, primeira_nova=linha_nova.deslocar(aberta, 1))
 
 
 @transaction.atomic
@@ -170,7 +270,11 @@ def registrar_texto(
     if cartao_padrao is not None:
         _garantir_dono(usuario, cartao_padrao)
     cartoes = {c.apelido: c for c in Cartao.objects.do_usuario(usuario)}
-    padrao = cartao_padrao or next((c for c in cartoes.values() if c.padrao), None)
+    # Sempre a versão gravada do cartão (datas podem ter mudado depois de o objeto ser carregado).
+    por_id = {c.pk: c for c in cartoes.values()}
+    padrao = (por_id.get(cartao_padrao.pk) if cartao_padrao else None) or next(
+        (c for c in cartoes.values() if c.padrao), None
+    )
 
     with transaction.atomic():
         for item in interpretado.compras:
@@ -197,8 +301,9 @@ def _linha_de(item) -> str:
 
 
 def _gravar_compra(cartao: Cartao, item) -> CompraRegistrada:
-    parcelas = gerar_parcelas(cartao.config, item.data_compra, item.valor_centavos, item.parcelas)
-    duvida = enquadrar_compra(cartao.config, item.data_compra).duvida_fechamento
+    linha = cartao.linha
+    parcelas = gerar_parcelas(linha, item.data_compra, item.valor_centavos, item.parcelas)
+    duvida = enquadrar_compra(linha, item.data_compra).duvida_fechamento
 
     primeira_fatura = obter_fatura(cartao, parcelas[0].ciclo)
     total_antes = primeira_fatura.total_centavos()

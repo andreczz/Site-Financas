@@ -16,9 +16,12 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from nucleo.ciclos import ciclo_posterior, enquadrar_compra
 
-from .forms import EditarCartaoForm, NovoCartaoForm, RegistrarForm
+from .bancos import BANCOS, CORES_CLARAS, ESCOLHAS_BANCO
+from .forms import NovoCartaoForm, PersonalizarCartaoForm, RegistrarForm
 from .models import Cartao, Fatura, Parcela
-from .servicos import cadastrar_cartao, definir_cartao_padrao, hoje_do_usuario, registrar_texto
+from .servicos import (
+    cadastrar_cartao, definir_cartao_padrao, hoje_do_usuario, personalizar_cartao, registrar_texto,
+)
 
 SESSAO_ULTIMO_CARTAO = "ultimo_cartao_id"
 SESSAO_ULTIMO_REGISTRO = "ultimo_registro"
@@ -37,9 +40,9 @@ def _cartao_escolhido(request, cartoes):
     )
 
 
-def _ciclo_da_referencia(cartao, hoje, ref: str):
+def _ciclo_da_referencia(linha, hoje, ref: str):
     """'2027-02' -> ciclo com vencimento em fevereiro de 2027. Inválido -> ciclo atual."""
-    atual = enquadrar_compra(cartao.config, hoje).ciclo
+    atual = enquadrar_compra(linha, hoje).ciclo
     try:
         ano, mes = (int(p) for p in ref.split("-"))
         distancia = (ano * 12 + mes) - (atual.vencimento.year * 12 + atual.vencimento.month)
@@ -47,11 +50,12 @@ def _ciclo_da_referencia(cartao, hoje, ref: str):
         return atual, atual
     if abs(distancia) > MESES_NAVEGAVEIS:
         return atual, atual
-    return atual, ciclo_posterior(cartao.config, atual, distancia)
+    return atual, ciclo_posterior(linha, atual, distancia)
 
 
 def _dados_da_fatura(cartao, hoje, ref):
-    atual, ciclo = _ciclo_da_referencia(cartao, hoje, ref)
+    linha = cartao.linha
+    atual, ciclo = _ciclo_da_referencia(linha, hoje, ref)
     fatura = Fatura.objects.filter(cartao=cartao, vencimento=ciclo.vencimento).first()
     total = fatura.total_centavos() if fatura else 0
 
@@ -73,8 +77,8 @@ def _dados_da_fatura(cartao, hoje, ref):
     ).aggregate(t=Sum("valor_centavos"))["t"] or 0
 
     meta = cartao.meta_centavos
-    anterior = ciclo_posterior(cartao.config, ciclo, -1)
-    seguinte = ciclo_posterior(cartao.config, ciclo, 1)
+    anterior = ciclo_posterior(linha, ciclo, -1)
+    seguinte = ciclo_posterior(linha, ciclo, 1)
     return {
         "ciclo": ciclo,
         "situacao": situacao,
@@ -191,18 +195,11 @@ def cartoes(request):
 def novo_cartao(request):
     form = NovoCartaoForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        dados = form.cleaned_data
         try:
             cartao = cadastrar_cartao(
                 request.user,
-                apelido=dados["apelido"],
-                instituicao=dados["instituicao"],
-                dia_fechamento=dados["dia_fechamento"],
-                dia_vencimento=dados["dia_vencimento"],
-                compras_no_dia_do_fechamento=dados["compras_no_dia_do_fechamento"],
-                meta_centavos=dados["meta"],
-                limite_centavos=dados["limite"],
-                saldo_inicial_centavos=dados["saldo_inicial"] or 0,
+                **form.dados_do_cartao(),
+                saldo_inicial_centavos=form.cleaned_data["saldo_inicial"] or 0,
                 saldo_inicial_referencia=hoje_do_usuario(request.user),
             )
         except ValidationError as erro:
@@ -210,21 +207,38 @@ def novo_cartao(request):
         else:
             messages.success(request, f"Cartão @{cartao.apelido} cadastrado.")
             return redirect(f"{reverse('faturas:painel')}?cartao={cartao.apelido}")
-    return render(
-        request, "faturas/cartao_form.html",
-        {"form": form, "titulo": "Novo cartão", "previa": _previa_do_formulario(form)},
-    )
+    return render(request, "faturas/cartao_form.html", {
+        "form": form, "titulo": "Novo cartão", "previa": _previa_do_formulario(form), **_dados_visuais(),
+    })
 
 
-def _previa_do_formulario(form) -> dict:
-    """Dados para desenhar a prévia do cartão com o que já foi digitado."""
+def _dados_visuais() -> dict:
+    """O que o script da prévia precisa: textura padrão de cada banco e cores de fundo claro."""
+    return {
+        "texturas_dos_bancos": ",".join(f"{b.chave}:{b.textura}" for b in BANCOS),
+        "cores_claras": ",".join(sorted(CORES_CLARAS)),
+    }
+
+
+def _previa_do_formulario(form, cartao=None) -> dict:
+    """Dados para desenhar a prévia do cartão com o que está no formulário."""
     def valor(nome):
+        if nome not in form.fields:
+            return ""
         return str(form[nome].value() or "").strip()[:30]
+    banco = valor("banco")
+    antes = valor("dias_antes_vencimento") if valor("tipo_fechamento") == "antes" else ""
     return {
         "apelido": valor("apelido").lower().lstrip("@"),
-        "instituicao": valor("instituicao"),
-        "dia_fechamento": valor("dia_fechamento"),
+        "instituicao": valor("instituicao") if banco in ("", "outro") else dict(ESCOLHAS_BANCO).get(banco, ""),
+        "banco": banco,
+        "cor": valor("cor"),
+        "textura": valor("textura"),
+        "dia_fechamento": "" if antes else valor("dia_fechamento"),
+        "dias_antes_vencimento": antes,
         "dia_vencimento": valor("dia_vencimento"),
+        "meta_centavos": cartao.meta_centavos if cartao else None,
+        "padrao": cartao.padrao if cartao else False,
     }
 
 
@@ -243,16 +257,43 @@ def _copiar_erros(form, erro: ValidationError) -> None:
 @login_required
 @require_http_methods(["GET", "POST"])
 def editar_cartao(request, pk):
+    """Personalizar cartão: aparência, identificação, datas, meta e limite."""
     cartao = get_object_or_404(Cartao.objects.do_usuario(request.user), pk=pk)
-    form = EditarCartaoForm(request.POST or None, instance=cartao)
+    hoje = hoje_do_usuario(request.user)
+    form = PersonalizarCartaoForm(request.POST or None, cartao=cartao)
     if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, f"Cartão @{cartao.apelido} atualizado.")
-        return redirect("faturas:cartoes")
-    return render(
-        request, "faturas/cartao_form.html",
-        {"form": form, "titulo": f"Editar @{cartao.apelido}", "cartao": cartao, "previa": cartao},
-    )
+        try:
+            troca = personalizar_cartao(request.user, cartao, hoje, **form.dados_do_cartao())
+        except ValidationError as erro:
+            _copiar_erros(form, erro)
+        else:
+            cartao.refresh_from_db()
+            texto = f"Cartão @{cartao.apelido} atualizado."
+            if troca:
+                texto += (
+                    f" As novas datas valem a partir da fatura de "
+                    f"{_nome_mes(troca.primeira_nova.vencimento)}."
+                )
+            messages.success(request, texto)
+            return redirect("faturas:cartoes")
+
+    aberta = enquadrar_compra(cartao.linha, hoje).ciclo
+    return render(request, "faturas/cartao_form.html", {
+        "form": form,
+        "titulo": "Personalizar cartão",
+        "cartao": cartao,
+        "previa": _previa_do_formulario(form, cartao),
+        "fatura_aberta": aberta,
+        **_dados_visuais(),
+    })
+
+
+MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",
+         "setembro", "outubro", "novembro", "dezembro"]
+
+
+def _nome_mes(data) -> str:
+    return MESES[data.month - 1]
 
 
 @login_required

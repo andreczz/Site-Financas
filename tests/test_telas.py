@@ -187,7 +187,12 @@ def test_apelido_repetido_tem_mensagem_clara(cliente_ana, ana):
 def test_editar_meta_e_tornar_padrao(cliente_ana, ana):
     cartao(ana, "xp")
     nubank = cartao(ana, "nubank")
-    cliente_ana.post(f"/fatura/cartoes/{nubank.pk}/editar/", {"instituicao": "Nu", "meta": "1.500,50", "limite": ""})
+    resposta = cliente_ana.post(f"/fatura/cartoes/{nubank.pk}/editar/", {
+        "apelido": "nubank", "banco": "outro", "instituicao": "Nu", "tipo_fechamento": "dia",
+        "dia_fechamento": "25", "dia_vencimento": "1", "compras_no_dia_do_fechamento": "seguinte",
+        "textura": "lisa", "cor": "", "meta": "1.500,50", "limite": "",
+    })
+    assert resposta.status_code == 302
     cliente_ana.post(f"/fatura/cartoes/{nubank.pk}/padrao/")
     nubank.refresh_from_db()
     assert (nubank.instituicao, nubank.meta_centavos, nubank.padrao) == ("Nu", 150050, True)

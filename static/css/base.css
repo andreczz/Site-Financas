@@ -318,10 +318,7 @@ details[open] .exp-resumo { margin-bottom: 14px; }
 }
 .chip:hover { color: var(--tinta); }
 .chip[aria-current="true"] { background: var(--tinta); color: #fff; box-shadow: none; }
-.pinta { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--cedula); }
-.pinta.cor-xp { background: #5A6571; }
-.pinta.cor-nubank { background: #6A2BB0; }
-.pinta.cor-padrao { background: var(--cedula); }
+.pinta { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--c2, var(--cedula)); }
 
 .extrato { position: relative; background: var(--folha); border-radius: var(--raio) var(--raio) 0 0; padding: 18px; margin-bottom: 26px; }
 .ext-titulo { display: flex; align-items: center; gap: 8px; font-size: 1rem; font-weight: 600; }
@@ -430,20 +427,11 @@ meter.estourou::-moz-meter-bar { background: var(--erro); }
   position: relative; overflow: hidden; display: flex; flex-direction: column;
   aspect-ratio: 1.586; padding: 16px 18px 14px; border-radius: 18px;
   color: #fff; text-decoration: none;
-  background: linear-gradient(150deg, #2A8169 0%, #154D3E 75%);
+  --c1: #2A8169; --c2: #154D3E; --tex: linear-gradient(transparent, transparent);
+  background: var(--tex), linear-gradient(150deg, var(--c1) 0%, var(--c2) 75%);
 }
 a.cv:hover { color: #fff; }
 a.cv:focus-visible { outline-offset: 3px; border-radius: 18px; }
-.cv.cor-xp {
-  background:
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, .045) 0 2px, transparent 2px 9px),
-    linear-gradient(150deg, #34404B 0%, #1B2229 70%);
-}
-.cv.cor-nubank {
-  background:
-    radial-gradient(circle at 1.5px 1.5px, rgba(255, 255, 255, .12) 1.2px, transparent 0) 0 0 / 12px 12px,
-    linear-gradient(150deg, #7B3BC4 0%, #4E1A8A 75%);
-}
 .cv-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .cv-banco { font-weight: 600; font-size: 0.9375rem; opacity: .92; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .selo-padrao {
@@ -524,3 +512,54 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .lista-menu .item-texto small { display: block; font-weight: 400; font-size: 0.8125rem; color: var(--suave); }
 .lista-menu .estado { flex: none; font-size: 0.8125rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--grifo-tom); color: var(--grifo-texto); }
 .lista-menu .estado.ligado { background: var(--cedula-tom); color: var(--cedula-escura); }
+
+/* ---------- Cores dos cartões (banco ou escolhidas) ---------- */
+.cor-nubank      { --c1: #8A3FD1; --c2: #4E1A8A; }
+.cor-itau        { --c1: #EC7000; --c2: #A94600; }
+.cor-bradesco    { --c1: #D3173F; --c2: #8F0A27; }
+.cor-santander   { --c1: #EC1C24; --c2: #A10A10; }
+.cor-bb          { --c1: #FCE04A; --c2: #EBB800; }
+.cor-caixa       { --c1: #1D6FC0; --c2: #0B4A8C; }
+.cor-inter       { --c1: #FF7A1A; --c2: #C24A00; }
+.cor-c6          { --c1: #3A3A3A; --c2: #111111; }
+.cor-xp          { --c1: #34404B; --c2: #1B2229; }
+.cor-btg         { --c1: #1F4275; --c2: #0A1B38; }
+.cor-mercadopago { --c1: #13A0DB; --c2: #0A6396; }
+.cor-picpay      { --c1: #1DB863; --c2: #0B7A3E; }
+.cor-outro, .cor-verde { --c1: #2A8169; --c2: #154D3E; }
+.cor-grafite     { --c1: #4A535C; --c2: #23292F; }
+.cor-azul        { --c1: #2E62B8; --c2: #173B7A; }
+.cor-vinho       { --c1: #9E2A4B; --c2: #5E1129; }
+.cor-laranja     { --c1: #D9661C; --c2: #9C420A; }
+.cor-roxo        { --c1: #6E4BC9; --c2: #3E2684; }
+.cv.claro { color: var(--tinta); }
+.cv.claro .cv-dados { border-top-color: rgba(23, 33, 43, .2); }
+.cv.claro .previa-rotulo { background: rgba(23, 33, 43, .1); }
+.tex-linhas { --tex: repeating-linear-gradient(135deg, rgba(255, 255, 255, .05) 0 2px, transparent 2px 9px); }
+.tex-pontos { --tex: radial-gradient(circle at 1.5px 1.5px, rgba(255, 255, 255, .13) 1.2px, transparent 0) 0 0 / 12px 12px; }
+.claro.tex-linhas { --tex: repeating-linear-gradient(135deg, rgba(23, 33, 43, .06) 0 2px, transparent 2px 9px); }
+.claro.tex-pontos { --tex: radial-gradient(circle at 1.5px 1.5px, rgba(23, 33, 43, .1) 1.2px, transparent 0) 0 0 / 12px 12px; }
+
+/* ---------- Personalizar: amostras de cor e textura ---------- */
+.amostras { display: flex; flex-wrap: wrap; gap: 10px; }
+.amostra { position: relative; margin: 0; cursor: pointer; }
+.amostra input { position: absolute; opacity: 0; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.amostra span {
+  display: block; width: 40px; height: 40px; border-radius: 12px;
+  background: linear-gradient(150deg, var(--c1), var(--c2)); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08);
+}
+.amostra input:checked + span { box-shadow: 0 0 0 2px var(--folha), 0 0 0 4px var(--tinta); }
+.amostra input:focus-visible + span { outline: 3px solid var(--cedula); outline-offset: 4px; }
+.segmentado { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 12px; background: var(--papel); box-shadow: inset 0 0 0 1px var(--linha); }
+.segmentado label { position: relative; margin: 0; text-align: center; padding: 9px 0; border-radius: 9px; font-size: 0.9375rem; color: var(--suave); cursor: pointer; }
+.segmentado input { position: absolute; opacity: 0; inset: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.segmentado label:has(input:checked) { background: var(--folha); color: var(--tinta); box-shadow: 0 1px 3px rgba(23, 33, 43, .15); }
+.segmentado label:has(input:focus-visible) { outline: 3px solid var(--cedula); outline-offset: 1px; }
+.aviso-mudanca { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; padding: 12px; border-radius: 12px; background: var(--grifo-tom); font-size: 0.875rem; }
+.aviso-mudanca .ic { color: #8A6A00; margin-top: 1px; }
+[hidden] { display: none !important; }
+
+/* Dados do cartão sem quebrar linha ("8 dias antes", "R$ 1.500,00") */
+.cv-dados { grid-template-columns: auto auto auto; justify-content: space-between; }
+.cv-dados dd { white-space: nowrap; }
+.cv.cv-mini { width: 264px; }

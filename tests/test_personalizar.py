@@ -1,0 +1,189 @@
+"""Personalizar cartão: bancos e cores, fechamento por dias antes e troca de datas."""
+
+from datetime import date
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+
+from faturas.bancos import classes_visuais, deduzir_banco
+from faturas.models import Cartao, Fatura, RegraAnterior
+from faturas.servicos import cadastrar_cartao, personalizar_cartao, registrar_texto
+from nucleo.ciclos import ConfigCartao, Linha, RegraAntiga, ciclo_posterior, enquadrar_compra
+from nucleo.parcelas import gerar_parcelas
+
+HOJE = date(2026, 12, 7)
+
+
+# ---------- Núcleo: fechamento X dias antes do vencimento ----------
+
+def test_fechamento_dias_antes_muda_conforme_o_mes():
+    cfg = ConfigCartao(None, 5, dias_antes_vencimento=8)
+    fechamentos = [ciclo_posterior(cfg, enquadrar_compra(cfg, date(2026, 11, 20)).ciclo, i).fechamento for i in range(3)]
+    # Vencimentos 05/12, 05/01, 05/02 (dezembro e janeiro têm 31 dias)
+    assert fechamentos == [date(2026, 11, 27), date(2026, 12, 28), date(2027, 1, 28)]
+    marco = ciclo_posterior(cfg, enquadrar_compra(cfg, date(2027, 2, 10)).ciclo, 0)
+    assert (marco.fechamento, marco.vencimento) == (date(2027, 2, 25), date(2027, 3, 5))  # fevereiro tem 28
+
+
+def test_compra_no_dia_do_fechamento_dias_antes():
+    cfg = ConfigCartao(None, 10, dias_antes_vencimento=8)
+    e = enquadrar_compra(cfg, date(2027, 1, 2))
+    assert e.duvida_fechamento and e.ciclo.vencimento == date(2027, 2, 10)
+
+
+# ---------- Núcleo: troca de datas ----------
+
+XP = ConfigCartao(25, 1)
+ABERTA = enquadrar_compra(XP, HOJE).ciclo          # fecha 25/12, vence 01/01
+LINHA = Linha(ConfigCartao(3, 15), [RegraAntiga(XP, ABERTA)])
+
+
+@pytest.mark.parametrize("dia, vencimento", [
+    (date(2026, 12, 24), date(2027, 1, 1)),    # antes da troca: regra antiga
+    (date(2026, 12, 26), date(2027, 2, 15)),   # ciclo de transição (40 dias, nunca 1 ou 2)
+    (date(2027, 2, 2), date(2027, 2, 15)),
+    (date(2027, 2, 4), date(2027, 3, 15)),     # regra nova
+])
+def test_troca_de_datas_vale_a_partir_da_fatura_seguinte(dia, vencimento):
+    assert LINHA.enquadrar(dia).ciclo.vencimento == vencimento
+
+
+def test_navegar_pelas_faturas_atravessa_a_troca():
+    seguinte = LINHA.deslocar(ABERTA, 2)
+    assert seguinte.vencimento == date(2027, 3, 15)
+    assert LINHA.deslocar(seguinte, -2) == ABERTA
+
+
+def test_parcelas_atravessam_a_troca():
+    parcelas = gerar_parcelas(LINHA, date(2026, 12, 20), 30000, 3)
+    assert [p.ciclo.vencimento for p in parcelas] == [date(2027, 1, 1), date(2027, 2, 15), date(2027, 3, 15)]
+
+
+# ---------- Bancos e cores ----------
+
+@pytest.mark.parametrize("texto, chave", [
+    ("Nubank", "nubank"), ("Banco Inter", "inter"), ("XP", "xp"), ("Itaú", "itau"),
+    ("Banco do Brasil", "bb"), ("Cooperativa Local", "outro"),
+])
+def test_deduzir_banco(texto, chave):
+    assert deduzir_banco(texto) == chave
+
+
+def test_classes_visuais():
+    assert classes_visuais("nubank", "", "pontos") == "cor-nubank tex-pontos"
+    assert classes_visuais("nubank", "vinho", "lisa") == "cor-vinho tex-lisa"
+    assert classes_visuais("bb", "", "lisa") == "cor-bb tex-lisa claro"
+    assert classes_visuais("inventado", "<x>", "<y>") == "cor-outro tex-lisa"
+
+
+# ---------- Serviço: personalizar ----------
+
+pytestmark_db = pytest.mark.django_db
+
+
+@pytest.fixture
+def ana(db):
+    return get_user_model().objects.create_user("ana@exemplo.com", password="x")
+
+
+def _xp(usuario):
+    return cadastrar_cartao(usuario, apelido="xp", instituicao="XP", dia_fechamento=25, dia_vencimento=1)
+
+
+def _agora(dia):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    return datetime(dia.year, dia.month, dia.day, 12, tzinfo=ZoneInfo("America/Sao_Paulo"))
+
+
+@pytest.mark.django_db
+def test_troca_de_datas_remaneja_parcelas_futuras_e_mantem_a_fatura_aberta(ana):
+    xp = _xp(ana)
+    registrar_texto(ana, "videogame 600 em 3x", cartao_padrao=xp, agora=_agora(HOJE))
+    troca = personalizar_cartao(ana, xp, HOJE, dia_fechamento=3, dia_vencimento=15)
+
+    assert troca.primeira_nova.vencimento == date(2027, 2, 15)
+    vencimentos = list(Fatura.objects.filter(cartao=xp).values_list("vencimento", flat=True))
+    assert vencimentos == [date(2027, 1, 1), date(2027, 2, 15), date(2027, 3, 15)]
+    assert RegraAnterior.objects.filter(cartao=xp).count() == 1
+
+    # Compra nova depois do fechamento antigo cai na fatura de transição, que já existia.
+    registrar_texto(ana, "uber 20 26/12", cartao_padrao=xp, agora=_agora(date(2026, 12, 27)))
+    assert Fatura.objects.filter(cartao=xp).count() == 3
+    # Compra com data antiga ainda segue as datas antigas.
+    r = registrar_texto(ana, "uber 10 20/12", cartao_padrao=xp, agora=_agora(date(2026, 12, 27)))
+    assert r.registradas[0].fatura.vencimento == date(2027, 1, 1)
+
+
+@pytest.mark.django_db
+def test_trocar_duas_vezes_na_mesma_fatura_nao_duplica_historico(ana):
+    xp = _xp(ana)
+    personalizar_cartao(ana, xp, HOJE, dia_fechamento=3, dia_vencimento=15)
+    personalizar_cartao(ana, xp, HOJE, dia_fechamento=None, dias_antes_vencimento=7, dia_vencimento=15)
+    xp.refresh_from_db()
+    assert RegraAnterior.objects.filter(cartao=xp).count() == 1
+    assert (xp.dia_fechamento, xp.dias_antes_vencimento) == (None, 7)
+
+
+@pytest.mark.django_db
+def test_so_aparencia_nao_mexe_nas_datas(ana):
+    xp = _xp(ana)
+    assert personalizar_cartao(ana, xp, HOJE, cor="vinho", textura="pontos", apelido="XP Black") is None
+    xp.refresh_from_db()
+    assert (xp.apelido, xp.cor, xp.textura) == ("xp-black", "vinho", "pontos")
+    assert not RegraAnterior.objects.exists()
+
+
+@pytest.mark.django_db
+def test_apelido_repetido_e_cartao_alheio_sao_recusados(ana):
+    xp = _xp(ana)
+    cadastrar_cartao(ana, apelido="nubank", instituicao="Nubank", dia_fechamento=3, dia_vencimento=10)
+    with pytest.raises(ValidationError):
+        personalizar_cartao(ana, xp, HOJE, apelido="nubank")
+    beto = get_user_model().objects.create_user("beto@exemplo.com", password="x")
+    from django.core.exceptions import PermissionDenied
+    with pytest.raises(PermissionDenied):
+        personalizar_cartao(beto, xp, HOJE, cor="vinho")
+
+
+# ---------- Telas ----------
+
+@pytest.fixture
+def cliente_ana(client, ana):
+    client.force_login(ana)
+    return client
+
+
+@pytest.mark.django_db
+def test_cadastrar_cartao_com_fechamento_dias_antes(cliente_ana, ana):
+    resposta = cliente_ana.post("/fatura/cartoes/novo/", {
+        "apelido": "inter", "banco": "inter", "tipo_fechamento": "antes", "dias_antes_vencimento": "7",
+        "dia_vencimento": "15", "compras_no_dia_do_fechamento": "seguinte",
+    })
+    assert resposta.status_code == 302
+    c = Cartao.objects.get(usuario=ana)
+    assert (c.banco, c.instituicao, c.dia_fechamento, c.dias_antes_vencimento) == ("inter", "Inter", None, 7)
+
+
+@pytest.mark.django_db
+def test_banco_outro_pede_o_nome(cliente_ana):
+    resposta = cliente_ana.post("/fatura/cartoes/novo/", {
+        "apelido": "coop", "banco": "outro", "tipo_fechamento": "dia", "dia_fechamento": "5",
+        "dia_vencimento": "15", "compras_no_dia_do_fechamento": "seguinte",
+    })
+    assert resposta.status_code == 200 and "Escreva o nome do banco" in resposta.content.decode()
+
+
+@pytest.mark.django_db
+def test_tela_personalizar_salva_e_avisa_quando_as_datas_mudam(cliente_ana, ana):
+    xp = _xp(ana)
+    pagina = cliente_ana.get(f"/fatura/cartoes/{xp.pk}/editar/").content.decode()
+    assert "Personalizar cartão" in pagina and "Aparência" in pagina and 'id="previa-cartao"' in pagina
+    resposta = cliente_ana.post(f"/fatura/cartoes/{xp.pk}/editar/", {
+        "apelido": "xp", "banco": "xp", "tipo_fechamento": "dia", "dia_fechamento": "3", "dia_vencimento": "15",
+        "compras_no_dia_do_fechamento": "seguinte", "cor": "azul", "textura": "pontos", "meta": "", "limite": "",
+    }, follow=True)
+    texto = resposta.content.decode()
+    assert "As novas datas valem a partir da fatura de" in texto
+    assert "cor-azul tex-pontos" in texto
