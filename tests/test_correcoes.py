@@ -210,3 +210,19 @@ def test_aviso_do_inicio_ambar_ate_99_e_vermelho_ao_passar(ana, xp):
     assert resumo_inicio(ana, HOJE).avisos == [("@xp já usou 95% da meta.", "atencao")]
     registrar_texto(ana, "mouse 100", cartao_padrao=xp, agora=AGORA)
     assert resumo_inicio(ana, HOJE).avisos == [("@xp passou da meta.", "estourou")]
+
+
+def test_data_do_estorno_so_aparece_quando_ja_apareceu(cliente, ana, xp):
+    compra = _compra(ana, xp)
+    url = f"/fatura/compras/{compra.pk}/estornar/"
+    html = cliente.get(url).content.decode()
+    assert '<div data-situacao="apareceu" hidden>' in html
+    assert "js/estorno.js" in html
+    # Com "já apareceu" marcado e erro na data, o campo volta visível.
+    resposta = cliente.post(url, {"valor": "100,00", "situacao": "apareceu", "data": "2999-01-01"})
+    html = resposta.content.decode()
+    assert '<div data-situacao="apareceu">' in html
+    assert "A data não pode ser futura." in html
+    # Pendente ignora qualquer data enviada.
+    cliente.post(url, {"valor": "100,00", "situacao": "pendente", "data": "2020-01-01"})
+    assert compra.estornos.get().pendente

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load dinheiro visual %}
+{% load static dinheiro visual %}
 
 {% block titulo %}Estorno · Site Finanças{% endblock %}
 {% block titulo_topo %}<h1 class="topo-titulo">Estorno</h1>{% endblock %}
@@ -7,7 +7,7 @@
 
 {% block conteudo %}
   <p class="intro">{{ compra.descricao }}, {{ compra.valor_total_centavos|brl }}. Dá para estornar até {{ disponivel|brl }}.</p>
-  <form method="post" novalidate>
+  <form method="post" novalidate data-estorno>
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="erros">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
     <section class="grupo">
@@ -16,12 +16,16 @@
         <legend>{{ form.situacao.label }}</legend>
         {% for opcao in form.situacao %}<label class="opcao">{{ opcao.tag }}<span>{{ opcao.choice_label }}</span></label>{% endfor %}
       </fieldset>
-      {% include "faturas/partes/campo.html" with campo=form.data %}
+      <div data-situacao="apareceu"{% if form.situacao.value != "apareceu" %} hidden{% endif %}>{% include "faturas/partes/campo.html" with campo=form.data %}</div>
     </section>
-    <p class="dica">Pendente não abate a fatura: fica marcado até você confirmar que apareceu no banco.</p>
+    <p class="dica" data-situacao="pendente"{% if form.situacao.value == "apareceu" %} hidden{% endif %}>Pendente não abate a fatura: fica marcado até você confirmar que apareceu no banco.</p>
     <div class="acoes-form">
       <button type="submit" class="btn-cheio">Registrar estorno</button>
       <a class="btn btn-texto btn-cheio" href="{% url 'faturas:compra' compra.pk %}">Cancelar</a>
     </div>
   </form>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/estorno.js' %}" defer></script>
 {% endblock %}

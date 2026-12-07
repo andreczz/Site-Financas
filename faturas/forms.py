@@ -237,7 +237,7 @@ class EstornoForm(SemDoisPontos, forms.Form):
     data = forms.DateField(
         label="Data em que apareceu", required=False,
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
-        help_text="Define em qual fatura o estorno abate.",
+        help_text="Use a data que aparece no extrato do banco. Se for depois do fechamento, o estorno abate a fatura seguinte.",
     )
 
     def __init__(self, *args, hoje, **kwargs):
