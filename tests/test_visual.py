@@ -83,7 +83,7 @@ def test_conta_leva_para_seguranca_com_2fa_e_chaves(cliente_ana):
     conta = cliente_ana.get("/conta/").content.decode()
     assert "/conta/seguranca/" in conta and "Dois fatores e chaves de acesso" not in conta
     pagina = cliente_ana.get("/conta/seguranca/").content.decode()
-    assert "Dois fatores (2FA)" in pagina and "Chaves de acesso" in pagina
+    assert "Autenticação de dois fatores (2FA)" in pagina and "Chaves de acesso" in pagina
     assert "/contas/2fa/totp/activate/" in pagina and "/contas/2fa/webauthn/add/" in pagina
     assert item_ativo(pagina) == "Conta"
 

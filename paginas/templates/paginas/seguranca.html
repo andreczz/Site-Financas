@@ -12,7 +12,7 @@
     <li>
       <a href="{% if totp_ativo %}{% url 'mfa_deactivate_totp' %}{% else %}{% url 'mfa_activate_totp' %}{% endif %}">
         {% icone "app_codigo" %}
-        <span class="item-texto">Dois fatores (2FA)<small>{% if totp_ativo %}Ativa. Pede um código do app autenticador ao entrar.{% else %}Desativada. Use um app como Google Authenticator.{% endif %}</small></span>
+        <span class="item-texto">Autenticação de dois fatores (2FA)<small>{% if totp_ativo %}Ativa. Pede um código do app autenticador ao entrar.{% else %}Desativada. Use um app como Google Authenticator.{% endif %}</small></span>
         <span class="estado{% if totp_ativo %} ligado{% endif %}">{% if totp_ativo %}Ativa{% else %}Ativar{% endif %}</span>
       </a>
     </li>
