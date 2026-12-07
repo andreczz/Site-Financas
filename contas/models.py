@@ -1,6 +1,9 @@
 """Usuário do sistema, identificado pelo e-mail (sem nome de usuário)."""
 
+from zoneinfo import available_timezones
+
 from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -25,9 +28,21 @@ class GerenciadorUsuarios(BaseUserManager):
         return self._criar(email, password, **campos)
 
 
+FUSO_PADRAO = "America/Sao_Paulo"
+
+
+def validar_fuso(valor: str) -> None:
+    if valor not in available_timezones():
+        raise ValidationError("Fuso horário inválido.")
+
+
 class Usuario(AbstractUser):
     username = None
     email = models.EmailField("e-mail", unique=True)
+    # Fuso do celular da pessoa: define a data das compras registradas sem data.
+    fuso_horario = models.CharField(
+        "fuso horário", max_length=64, default=FUSO_PADRAO, validators=[validar_fuso]
+    )
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS: list[str] = []

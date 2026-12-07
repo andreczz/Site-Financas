@@ -149,6 +149,15 @@ def test_compra_no_dia_do_fechamento_e_sinalizada():
     assert e.duvida_fechamento
 
 
+def test_cartao_em_que_dia_do_fechamento_entra_na_fatura_atual():
+    cfg = ConfigCartao(dia_fechamento=25, dia_vencimento=1, fechamento_vai_para_seguinte=False)
+    e = enquadrar_compra(cfg, date(2026, 12, 25))
+    assert e.ciclo.vencimento == date(2027, 1, 1)
+    assert e.duvida_fechamento
+    # Um dia depois, já vai para a seguinte.
+    assert enquadrar_compra(cfg, date(2026, 12, 26)).ciclo.vencimento == date(2027, 2, 1)
+
+
 def test_vencimento_no_mesmo_mes_do_fechamento():
     cfg = ConfigCartao(dia_fechamento=3, dia_vencimento=10)
     e = enquadrar_compra(cfg, date(2026, 12, 6))

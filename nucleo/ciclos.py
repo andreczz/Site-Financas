@@ -1,10 +1,10 @@
 """Ciclos de fatura: em qual fatura cada compra cai.
 
 Uma fatura é identificada pela sua data de vencimento.
-Regra adotada: compras ANTES do dia do fechamento entram na fatura que
-fecha naquele mês; compras NO dia do fechamento ou depois vão para a
-seguinte. Como os bancos variam nesse critério, compras feitas no próprio
-dia do fechamento são sinalizadas como 'em dúvida'.
+Regra: compras ANTES do dia do fechamento entram na fatura que fecha naquele
+mês; compras DEPOIS vão para a seguinte. Compras NO dia do fechamento seguem
+a configuração do cartão (padrão: seguinte) e são sinalizadas como 'em dúvida',
+porque o processamento do banco pode variar.
 """
 
 import calendar
@@ -20,6 +20,9 @@ class ConfiguracaoInvalida(ValueError):
 class ConfigCartao:
     dia_fechamento: int
     dia_vencimento: int
+    # Cada banco tem um critério para compras feitas NO dia do fechamento.
+    # True (padrão): vão para a fatura seguinte. False: entram na fatura que está fechando.
+    fechamento_vai_para_seguinte: bool = True
 
     def __post_init__(self) -> None:
         for nome, dia in (("fechamento", self.dia_fechamento), ("vencimento", self.dia_vencimento)):
@@ -68,12 +71,15 @@ def ciclo_que_fecha_em(cfg: ConfigCartao, ano: int, mes: int) -> Ciclo:
 def enquadrar_compra(cfg: ConfigCartao, data_compra: date) -> Enquadramento:
     """Indica a fatura de uma compra à vista (ou da 1ª parcela)."""
     ciclo_do_mes = ciclo_que_fecha_em(cfg, data_compra.year, data_compra.month)
+    no_fechamento = data_compra == ciclo_do_mes.fechamento
     if data_compra < ciclo_do_mes.fechamento:
         return Enquadramento(ciclo_do_mes, duvida_fechamento=False)
+    if no_fechamento and not cfg.fechamento_vai_para_seguinte:
+        return Enquadramento(ciclo_do_mes, duvida_fechamento=True)
     a, m = _somar_meses(data_compra.year, data_compra.month, 1)
     return Enquadramento(
         ciclo_que_fecha_em(cfg, a, m),
-        duvida_fechamento=(data_compra == ciclo_do_mes.fechamento),
+        duvida_fechamento=no_fechamento,
     )
 
 
