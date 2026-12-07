@@ -12,15 +12,17 @@ from django.core.exceptions import ValidationError
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_http_methods, require_POST
+from django.http import JsonResponse
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
-from nucleo.ciclos import ciclo_posterior, enquadrar_compra
+from nucleo.ciclos import ConfigCartao, ConfiguracaoInvalida, ciclo_posterior, enquadrar_compra
 
 from .bancos import BANCOS, CORES_CLARAS, ESCOLHAS_BANCO
 from .forms import NovoCartaoForm, PersonalizarCartaoForm, RegistrarForm
 from .models import Cartao, Fatura, Parcela
 from .servicos import (
     cadastrar_cartao, definir_cartao_padrao, hoje_do_usuario, personalizar_cartao, registrar_texto,
+    simular_troca,
 )
 
 SESSAO_ULTIMO_CARTAO = "ultimo_cartao_id"
@@ -270,22 +272,67 @@ def editar_cartao(request, pk):
             cartao.refresh_from_db()
             texto = f"Cartão @{cartao.apelido} atualizado."
             if troca:
-                texto += (
-                    f" As novas datas valem a partir da fatura de "
-                    f"{_nome_mes(troca.primeira_nova.vencimento)}."
-                )
+                texto += " " + _frase_inicio(troca)
             messages.success(request, texto)
             return redirect("faturas:cartoes")
 
-    aberta = enquadrar_compra(cartao.linha, hoje).ciclo
     return render(request, "faturas/cartao_form.html", {
         "form": form,
         "titulo": "Personalizar cartão",
         "cartao": cartao,
         "previa": _previa_do_formulario(form, cartao),
-        "fatura_aberta": aberta,
+        "aviso_datas": _aviso_datas(cartao, hoje, _config_do_formulario(form)),
         **_dados_visuais(),
     })
+
+
+@login_required
+@require_GET
+def simular_datas(request, pk):
+    """Usado pelo formulário: a partir de qual fatura as datas digitadas valeriam. Não grava nada."""
+    cartao = get_object_or_404(Cartao.objects.do_usuario(request.user), pk=pk)
+    config = _config_de(request.GET)
+    return JsonResponse({"texto": _aviso_datas(cartao, hoje_do_usuario(request.user), config)})
+
+
+def _config_de(valores) -> ConfigCartao | None:
+    """Regra de datas a partir dos campos do formulário; None se algo estiver faltando ou inválido."""
+    def numero(nome):
+        texto = str(valores.get(nome) or "").strip()
+        return int(texto) if texto.isdigit() and len(texto) <= 2 else None
+    antes = valores.get("tipo_fechamento") == "antes"
+    try:
+        return ConfigCartao(
+            dia_fechamento=None if antes else numero("dia_fechamento"),
+            dia_vencimento=numero("dia_vencimento") or 0,
+            fechamento_vai_para_seguinte=valores.get("compras_no_dia_do_fechamento", "seguinte") != "atual",
+            dias_antes_vencimento=numero("dias_antes_vencimento") if antes else None,
+        )
+    except ConfiguracaoInvalida:
+        return None
+
+
+def _config_do_formulario(form) -> ConfigCartao | None:
+    if not form.is_bound:
+        return None
+    return _config_de(form.data)
+
+
+def _frase_inicio(troca) -> str:
+    venc = troca.primeira_nova.vencimento
+    return f"As novas datas valem a partir da fatura de {_nome_mes(venc)}, que vence em {venc:%d/%m/%Y}."
+
+
+def _aviso_datas(cartao, hoje, config) -> str:
+    aberta = enquadrar_compra(cartao.linha, hoje).ciclo
+    preservado = (
+        f"A fatura aberta (vence em {aberta.vencimento:%d/%m/%Y}) e as compras já lançadas não mudam. "
+        "Parcelas futuras passam para as novas datas."
+    )
+    troca = simular_troca(cartao, hoje, config) if config else None
+    if troca is None:
+        return f"Se mudar as datas, as novas valem a partir da próxima fatura. {preservado}"
+    return f"{_frase_inicio(troca)} {preservado}"
 
 
 MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto",

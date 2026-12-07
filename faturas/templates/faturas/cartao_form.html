@@ -46,7 +46,16 @@
     <section class="grupo">
       <h2 class="grupo-titulo">{% icone "cal_vence" %}Ciclo da fatura</h2>
       <fieldset class="campo">
-        <legend>{{ form.tipo_fechamento.label }}</legend>
+        <legend class="com-info">{{ form.tipo_fechamento.label }}</legend>
+          <details class="info">
+            <summary aria-label="O que significa cada opção?">{% icone "info" %}</summary>
+            <div class="info-texto">
+              <p><strong>Fechamento</strong> é o dia em que o banco para de somar compras naquela fatura. O que você compra depois entra na fatura do mês seguinte.</p>
+              <p><strong>Num dia fixo do mês:</strong> a fatura fecha sempre no mesmo dia, por exemplo todo dia 25.</p>
+              <p><strong>Alguns dias antes do vencimento:</strong> o banco conta alguns dias para trás a partir do vencimento. Com vencimento no dia 10 e fechamento 7 dias antes, a fatura fecha no dia 3. Como os meses têm tamanhos diferentes, o dia do fechamento pode variar.</p>
+              <p>Na dúvida, veja a data de fechamento no app do seu banco.</p>
+            </div>
+          </details>
         {% for opcao in form.tipo_fechamento %}
           <label class="opcao">{{ opcao.tag }}<span>{{ opcao.choice_label }}</span></label>
         {% endfor %}
@@ -66,8 +75,7 @@
       {% if cartao %}
         <div class="aviso-mudanca">
           {% icone "alerta" %}
-          <p><strong>Mudou as datas? Elas valem a partir da fatura seguinte à de {{ fatura_aberta.vencimento|date:"F"|lower }}.</strong>
-            A fatura de {{ fatura_aberta.vencimento|date:"F"|lower }} e as compras já lançadas não mudam. Parcelas futuras passam para as novas datas.</p>
+          <p data-aviso-datas data-url="{% url 'faturas:simular_datas' cartao.pk %}" aria-live="polite">{{ aviso_datas }}</p>
         </div>
       {% endif %}
     </section>

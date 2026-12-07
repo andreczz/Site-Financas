@@ -187,3 +187,48 @@ def test_tela_personalizar_salva_e_avisa_quando_as_datas_mudam(cliente_ana, ana)
     texto = resposta.content.decode()
     assert "As novas datas valem a partir da fatura de" in texto
     assert "cor-azul tex-pontos" in texto
+
+
+# ---------- Aviso dinâmico da troca de datas ----------
+
+@pytest.mark.django_db
+def test_simulacao_diz_a_partir_de_qual_fatura_as_datas_valem(cliente_ana, ana, monkeypatch):
+    # Exemplo do André: em fevereiro, fatura vencendo dia 10, troca para dia 20 -> vale a partir de março.
+    import faturas.views as v
+    monkeypatch.setattr(v, "hoje_do_usuario", lambda usuario: date(2027, 2, 1))
+    c = cadastrar_cartao(ana, apelido="nu", instituicao="Nubank", dia_fechamento=3, dia_vencimento=10)
+    url = f"/fatura/cartoes/{c.pk}/simular-datas/"
+    texto = cliente_ana.get(url, {
+        "tipo_fechamento": "dia", "dia_fechamento": "3", "dia_vencimento": "20",
+        "compras_no_dia_do_fechamento": "seguinte",
+    }).json()["texto"]
+    assert "a partir da fatura de março, que vence em 20/03/2027" in texto
+    assert "vence em 10/02/2027" in texto  # a fatura aberta não muda
+
+    sem_mudanca = cliente_ana.get(url, {"tipo_fechamento": "dia", "dia_fechamento": "3", "dia_vencimento": "10"}).json()
+    assert "próxima fatura" in sem_mudanca["texto"]
+    invalido = cliente_ana.get(url, {"tipo_fechamento": "dia", "dia_fechamento": "99", "dia_vencimento": "x"})
+    assert invalido.status_code == 200 and "próxima fatura" in invalido.json()["texto"]
+
+
+@pytest.mark.django_db
+def test_simulacao_bate_com_a_troca_gravada(ana):
+    from faturas.servicos import simular_troca
+    xp = _xp(ana)
+    previsto = simular_troca(xp, HOJE, ConfigCartao(10, 20))
+    gravado = personalizar_cartao(ana, xp, HOJE, dia_fechamento=10, dia_vencimento=20)
+    assert previsto == gravado
+
+
+@pytest.mark.django_db
+def test_simulacao_de_cartao_alheio_e_404(client, ana):
+    xp = _xp(ana)
+    beto = get_user_model().objects.create_user("beto@exemplo.com", password="x")
+    client.force_login(beto)
+    assert client.get(f"/fatura/cartoes/{xp.pk}/simular-datas/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_botao_de_informacao_explica_os_tipos_de_fechamento(cliente_ana):
+    pagina = cliente_ana.get("/fatura/cartoes/novo/").content.decode()
+    assert 'class="info"' in pagina and "Num dia fixo do mês:" in pagina and "Alguns dias antes do vencimento:" in pagina

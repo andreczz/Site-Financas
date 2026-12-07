@@ -68,7 +68,36 @@
     });
   }
 
-  form.addEventListener("input", atualizar);
-  form.addEventListener("change", atualizar);
+  // Aviso da troca de datas: pergunta ao servidor a partir de qual fatura as datas digitadas valem.
+  var aviso = form.querySelector("[data-aviso-datas]");
+  var CAMPOS_DATA = ["tipo_fechamento", "dia_fechamento", "dias_antes_vencimento", "dia_vencimento", "compras_no_dia_do_fechamento"];
+  var espera = null, ultimaConsulta = "";
+  function consultarAviso() {
+    if (!aviso || !window.fetch) return;
+    var params = new URLSearchParams();
+    CAMPOS_DATA.forEach(function (nome) {
+      var valor = (nome === "tipo_fechamento" || nome === "compras_no_dia_do_fechamento") ? marcado(nome) : campo(nome).value.trim();
+      params.set(nome, valor);
+    });
+    var consulta = params.toString();
+    if (consulta === ultimaConsulta) return;
+    ultimaConsulta = consulta;
+    fetch(aviso.getAttribute("data-url") + "?" + consulta, { credentials: "same-origin", headers: { "Accept": "application/json" } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (dados) {
+        if (dados && typeof dados.texto === "string" && consulta === ultimaConsulta) aviso.textContent = dados.texto;
+      })
+      .catch(function () { /* sem rede: mantém o texto anterior */ });
+  }
+  function aoMudar(evento) {
+    atualizar();
+    if (evento && evento.target && CAMPOS_DATA.indexOf(evento.target.name) !== -1) {
+      clearTimeout(espera);
+      espera = setTimeout(consultarAviso, 350);
+    }
+  }
+
+  form.addEventListener("input", aoMudar);
+  form.addEventListener("change", aoMudar);
   atualizar();
 })();

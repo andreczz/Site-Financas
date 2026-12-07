@@ -563,3 +563,20 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .cv-dados { grid-template-columns: auto auto auto; justify-content: space-between; }
 .cv-dados dd { white-space: nowrap; }
 .cv.cv-mini { width: 264px; }
+
+/* Botão de informação (i): abre uma explicação curta logo abaixo */
+.com-info { float: left; margin: 0 6px 6px 0; line-height: 20px; }
+.info { display: contents; }
+.info > summary {
+  float: left; list-style: none; cursor: pointer; display: grid; place-items: center;
+  width: 32px; height: 32px; margin: -6px 0; border-radius: 50%; color: var(--cedula);
+}
+.info > summary::-webkit-details-marker { display: none; }
+.info > summary:hover, .info[open] > summary { background: var(--cedula-tom); }
+.info > summary .ic { width: 19px; height: 19px; }
+.info-texto {
+  clear: both; margin: 0 0 10px; padding: 12px 14px; border-radius: 12px;
+  background: var(--cedula-tom); font-size: 0.875rem; color: var(--tinta);
+}
+.info-texto p + p { margin-top: 6px; }
+.com-info ~ .opcao { clear: both; }

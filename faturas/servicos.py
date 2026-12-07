@@ -12,7 +12,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from nucleo.ciclos import Ciclo, enquadrar_compra
+from nucleo.ciclos import Ciclo, ConfigCartao, ConfiguracaoInvalida, Linha, RegraAntiga, enquadrar_compra
 from nucleo.dinheiro import formatar_brl
 from nucleo.interpretador import ErroInterpretacao, interpretar
 from nucleo.parcelas import gerar_parcelas
@@ -194,6 +194,18 @@ def _personalizar(cartao: Cartao, hoje: date, dados: dict, usuario) -> "TrocaDeD
         fatura.fechamento, fatura.vencimento = novo.fechamento, novo.vencimento
         fatura.save(update_fields=["fechamento", "vencimento"])
     return TrocaDeDatas(ultima_antiga=aberta, primeira_nova=linha_nova.deslocar(aberta, 1))
+
+
+def simular_troca(cartao: Cartao, hoje: date, nova: ConfigCartao) -> TrocaDeDatas | None:
+    """A partir de qual fatura as novas datas valeriam, sem gravar nada. None se nada muda."""
+    if nova == cartao.config:
+        return None
+    linha = cartao.linha
+    aberta = linha.enquadrar(hoje).ciclo
+    antigas = list(linha.antigas)
+    if not (antigas and antigas[-1].ultimo.vencimento == aberta.vencimento):
+        antigas.append(RegraAntiga(cartao.config, aberta))
+    return TrocaDeDatas(ultima_antiga=aberta, primeira_nova=Linha(nova, antigas).deslocar(aberta, 1))
 
 
 @transaction.atomic
