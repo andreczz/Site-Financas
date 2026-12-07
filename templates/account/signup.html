@@ -33,6 +33,7 @@
             {% endslot %}
         {% endelement %}
     {% endif %}
+    <p class="dica legal-cadastro">Ao criar a conta, você concorda com a <a href="{% url 'privacidade' %}">Política de privacidade</a>.</p>
     {% if PASSKEY_SIGNUP_ENABLED %}
         {% element hr %}
         {% endelement %}

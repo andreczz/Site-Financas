@@ -1,0 +1,29 @@
+# Configuração do Render (Blueprint). Os segredos NÃO ficam aqui:
+# os marcados com "sync: false" são preenchidos no painel do Render.
+services:
+  - type: web
+    name: site-financas
+    runtime: python
+    plan: free
+    region: virginia
+    branch: main
+    buildCommand: ./build.sh
+    startCommand: gunicorn config.wsgi --workers 2 --timeout 60 --access-logfile - --access-logformat '%(m)s %(U)s %(s)s %(L)ss'
+    healthCheckPath: /saude/
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.prod
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ATRAS_DE_PROXY_HTTPS
+        value: "1"
+      - key: DJANGO_CABECALHO_IP_CLIENTE
+        value: True-Client-IP
+      - key: DATABASE_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: DJANGO_EMAIL_REMETENTE
+        sync: false
+      - key: DJANGO_CONTATO_PRIVACIDADE
+        sync: false

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block titulo %}Política de privacidade · Site Finanças{% endblock %}
+{% block titulo_topo %}<h1 class="topo-titulo">Privacidade</h1>{% endblock %}
+
+{% block conteudo %}
+<article class="texto-legal">
+  <p class="dica">Versão de {{ atualizada_em|date:"d/m/Y" }}. O app está em fase de testes com um grupo pequeno de pessoas convidadas.</p>
+
+  <h2>Em poucas palavras</h2>
+  <ul>
+    <li>O app guarda só o que você digita nele: seu e-mail, seus cartões (apelido, datas, meta) e suas compras.</li>
+    <li>Ele não pede número de cartão, senha de banco nem acesso à sua conta bancária.</li>
+    <li>Não vende nem compartilha seus dados para publicidade. Não usa rastreadores nem anúncios.</li>
+    <li>Você pode pedir a exclusão da sua conta e de tudo que está nela quando quiser.</li>
+  </ul>
+
+  <h2>Quem cuida dos seus dados</h2>
+  <p>O responsável pelo app e pelo tratamento dos seus dados (o “controlador”, nos termos da Lei Geral de Proteção de Dados, LGPD) pode ser contatado pelo e-mail
+    {% if contato %}<a href="mailto:{{ contato }}">{{ contato }}</a>{% else %}informado no convite de teste{% endif %}.</p>
+
+  <h2>Quais dados o app guarda</h2>
+  <ul>
+    <li><strong>Conta:</strong> e-mail e senha. A senha é guardada de forma cifrada (Argon2) e ninguém consegue lê-la, nem o responsável pelo app.</li>
+    <li><strong>Segurança da conta:</strong> se você ativar, os dados da autenticação de dois fatores, dos códigos de recuperação e das chaves de acesso.</li>
+    <li><strong>Aparelhos conectados:</strong> para mostrar onde sua conta está aberta, o app registra o endereço IP, o navegador e a data do último acesso de cada sessão.</li>
+    <li><strong>Cartões:</strong> apelido, banco, cores, datas de fechamento e vencimento, meta, limite e saldo inicial que você informar. Nunca o número do cartão.</li>
+    <li><strong>Compras e estornos:</strong> o texto que você digita, valor, data, parcelas, categoria e o histórico de correções.</li>
+    <li><strong>Fuso horário</strong> do seu aparelho, para a fatura usar a data certa. O app não usa sua localização.</li>
+  </ul>
+
+  <h2>Para que os dados são usados</h2>
+  <p>Só para fazer o app funcionar para você: montar suas faturas, mostrar alertas de meta, proteger sua conta e enviar os e-mails de confirmação de cadastro e de troca de senha. A base legal é a execução do serviço que você pediu ao criar a conta (art. 7º, V, da LGPD). O app não manda e-mails de propaganda.</p>
+
+  <h2>Com quem os dados são compartilhados</h2>
+  <p>Com ninguém para fins comerciais. Para funcionar, o app usa três empresas que guardam ou processam dados em nome dele:</p>
+  <ul>
+    <li><strong>Render</strong>, que hospeda o site;</li>
+    <li><strong>Neon</strong>, que hospeda o banco de dados;</li>
+    <li><strong>Brevo</strong>, que envia os e-mails de cadastro e de senha (recebe só seu e-mail e o conteúdo dessas mensagens).</li>
+  </ul>
+  <p>Os servidores dessas empresas ficam nos Estados Unidos ou na Europa. A transferência internacional segue o que a LGPD permite para a execução do serviço (art. 33). As conexões usam sempre criptografia (HTTPS e TLS).</p>
+
+  <h2>Cookies</h2>
+  <p>Só os necessários para manter você conectado e proteger os formulários contra fraudes. Nenhum cookie de propaganda ou de estatística.</p>
+
+  <h2>Por quanto tempo os dados ficam guardados</h2>
+  <p>Enquanto sua conta existir. Compras excluídas continuam no histórico da sua conta até a conta ser apagada. Ao excluir a conta, todos os dados dela são apagados do banco de dados. Cópias de segurança automáticas da hospedagem podem levar alguns dias para expirar.</p>
+
+  <h2>Seus direitos</h2>
+  <p>Pela LGPD (art. 18), você pode pedir a qualquer momento: confirmação de quais dados existem, acesso a eles, correção, cópia (portabilidade) e exclusão da conta e de todos os dados. Muita coisa você mesmo corrige no app. Para o resto, escreva para o contato acima. A resposta vem em até 15 dias.</p>
+
+  <h2>Segurança</h2>
+  <p>Senhas cifradas, conexão sempre em HTTPS, limite de tentativas de login, autenticação de dois fatores opcional e cada conta enxerga só os próprios dados. Se acontecer um incidente que possa afetar você, você será avisado.</p>
+
+  <h2>Mudanças nesta política</h2>
+  <p>Se esta política mudar, a data no topo é atualizada. Mudanças importantes serão avisadas dentro do app.</p>
+</article>
+{% endblock %}

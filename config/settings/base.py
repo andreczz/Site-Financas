@@ -200,6 +200,9 @@ if all(os.environ.get(nome) for nome in _APPLE):
 DEFAULT_FROM_EMAIL = os.environ.get("DJANGO_EMAIL_REMETENTE", "Site Finanças <nao-responda@localhost>")
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
+# E-mail mostrado na política de privacidade para pedidos sobre dados pessoais (LGPD).
+CONTATO_PRIVACIDADE = os.environ.get("DJANGO_CONTATO_PRIVACIDADE", "").strip()
+
 # ---------- Idioma e fuso ----------
 LANGUAGE_CODE = "pt-br"
 TIME_ZONE = "America/Sao_Paulo"

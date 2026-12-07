@@ -25,6 +25,7 @@
     <li><a href="{% url 'account_change_password' %}">{% icone "chave" %}Alterar senha{% icone "seta_dir" "ic seta" %}</a></li>
     <li><a href="{% url 'account_email' %}">{% icone "envelope" %}E-mails da conta{% icone "seta_dir" "ic seta" %}</a></li>
     <li><a href="{% url 'usersessions_list' %}">{% icone "aparelhos" %}Aparelhos conectados{% icone "seta_dir" "ic seta" %}</a></li>
+    <li><a href="{% url 'privacidade' %}">{% icone "livro" %}Política de privacidade{% icone "seta_dir" "ic seta" %}</a></li>
   </ul>
 
   <form method="post" action="{% url 'account_logout' %}">

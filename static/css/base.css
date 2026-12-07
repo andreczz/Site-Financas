@@ -657,3 +657,13 @@ a.linha-link { display: flex; align-items: center; gap: 12px; width: 100%; color
 .avisos-inicio { margin-bottom: 12px; }
 .avisos-inicio .alerta-meta { margin-top: 0; margin-bottom: 8px; }
 .chip[aria-current="true"] .pinta { box-shadow: 0 0 0 1.5px #fff; }
+
+/* ---------- Política de privacidade ---------- */
+.texto-legal { max-width: 36rem; line-height: 1.6; }
+.texto-legal h2 { font-size: 1.0625rem; margin: 1.75rem 0 .5rem; }
+.texto-legal p, .texto-legal li { font-size: 0.9375rem; }
+.texto-legal ul { padding-left: 1.25rem; margin: .5rem 0; }
+.texto-legal li + li { margin-top: .375rem; }
+.texto-legal a { color: var(--cedula); }
+.rodape-legal { text-align: center; margin-top: 1.5rem; font-size: 0.875rem; }
+.rodape-legal a, .legal-cadastro a { color: var(--cedula); }

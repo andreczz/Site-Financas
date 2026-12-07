@@ -91,3 +91,11 @@ def test_conta_leva_para_seguranca_com_2fa_e_chaves(cliente_ana):
 def test_seguranca_exige_login(client):
     resposta = client.get("/conta/seguranca/")
     assert resposta.status_code == 302 and "/contas/login/" in resposta["Location"]
+
+
+def test_politica_de_privacidade_publica_e_linkada(client, settings):
+    settings.CONTATO_PRIVACIDADE = "contato@exemplo.com"
+    html = client.get("/privacidade/").content.decode()
+    assert "LGPD" in html and "mailto:contato@exemplo.com" in html
+    assert 'href="/privacidade/"' in client.get("/").content.decode()
+    assert 'href="/privacidade/"' in client.get("/contas/signup/").content.decode()

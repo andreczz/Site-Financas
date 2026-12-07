@@ -59,9 +59,7 @@ def _ambiente_producao(**extras):
             "DATABASE_URL", "postgres://financas:dev-local-apenas@localhost:5432/financas"
         ),
         "DJANGO_ALLOWED_HOSTS": "exemplo.com",
-        "DJANGO_EMAIL_HOST": "smtp.exemplo.com",
-        "DJANGO_EMAIL_USUARIO": "usuario",
-        "DJANGO_EMAIL_SENHA": "senha-de-teste",
+        "BREVO_API_KEY": "chave-de-teste",
     }
     ambiente.update(extras)
     return ambiente
@@ -84,3 +82,47 @@ def test_producao_nao_inicia_sem_dominio():
     resultado = _rodar_manage(["check"], _ambiente_producao(DJANGO_ALLOWED_HOSTS=""))
     assert resultado.returncode != 0
     assert "DJANGO_ALLOWED_HOSTS" in resultado.stderr
+
+
+def _config_de_producao(ambiente, expressao):
+    codigo = f"from django.conf import settings as s; print({expressao})"
+    resultado = _rodar_manage(["shell", "-c", codigo], ambiente)
+    resultado.stdout = (resultado.stdout.strip().splitlines() or [""])[-1]
+    return resultado
+
+
+def test_producao_nao_inicia_sem_chave_do_brevo():
+    ambiente = _ambiente_producao()
+    del ambiente["BREVO_API_KEY"]
+    resultado = _rodar_manage(["check"], ambiente)
+    assert resultado.returncode != 0
+    assert "BREVO_API_KEY" in resultado.stderr
+
+
+def test_producao_envia_email_pela_api_do_brevo():
+    resultado = _config_de_producao(_ambiente_producao(), "s.MAILERS['default']['BACKEND']")
+    assert resultado.stdout.strip() == "anymail.backends.brevo.EmailBackend", resultado.stderr
+
+
+def test_endereco_do_render_entra_nos_enderecos_aceitos():
+    ambiente = _ambiente_producao(DJANGO_ALLOWED_HOSTS="", RENDER_EXTERNAL_HOSTNAME="site-financas.onrender.com")
+    resultado = _config_de_producao(ambiente, "s.ALLOWED_HOSTS, s.CSRF_TRUSTED_ORIGINS")
+    assert "site-financas.onrender.com" in resultado.stdout, resultado.stderr
+    assert "https://site-financas.onrender.com" in resultado.stdout
+
+
+def test_ip_do_cliente_so_vem_do_cabecalho_configurado():
+    sem = _config_de_producao(_ambiente_producao(), "s.ALLAUTH_TRUSTED_CLIENT_IP_HEADER")
+    com = _config_de_producao(
+        _ambiente_producao(DJANGO_CABECALHO_IP_CLIENTE="True-Client-IP"), "s.ALLAUTH_TRUSTED_CLIENT_IP_HEADER"
+    )
+    assert sem.stdout.strip() == "None"
+    assert com.stdout.strip() == "True-Client-IP"
+
+
+def test_banco_com_pooling_desliga_cursores_no_servidor():
+    url = "postgres://u:s@ep-teste-pooler.us-east-1.aws.neon.tech/banco?sslmode=require"
+    resultado = _config_de_producao(
+        _ambiente_producao(DATABASE_URL=url), "s.DATABASES['default'].get('DISABLE_SERVER_SIDE_CURSORS')"
+    )
+    assert resultado.stdout == "True", resultado.stderr

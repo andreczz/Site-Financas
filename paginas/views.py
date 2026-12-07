@@ -1,8 +1,10 @@
 import logging
+from datetime import date
 from zoneinfo import ZoneInfo
 
 from allauth.mfa.models import Authenticator
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import connection
 from django.http import JsonResponse
@@ -13,12 +15,15 @@ from faturas.forms import RegistrarForm
 from faturas.resumo import resumo_inicio
 from faturas.servicos import hoje_do_usuario
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_safe
 
 logger = logging.getLogger(__name__)
 
 
-@require_GET
+POLITICA_ATUALIZADA_EM = date(2026, 12, 7)
+
+
+@require_safe
 def inicio(request):
     if not request.user.is_authenticated:
         return render(request, "paginas/inicio.html")
@@ -38,13 +43,13 @@ def _saudacao(usuario) -> str:
 
 
 @login_required
-@require_GET
+@require_safe
 def conta(request):
     return render(request, "paginas/conta.html")
 
 
 @login_required
-@require_GET
+@require_safe
 def seguranca(request):
     """Resumo das proteções da conta: dois fatores (app) e chaves de acesso."""
     tipos = Authenticator.Type
@@ -56,8 +61,16 @@ def seguranca(request):
     })
 
 
+@require_safe
+def privacidade(request):
+    return render(request, "paginas/privacidade.html", {
+        "contato": settings.CONTATO_PRIVACIDADE,
+        "atualizada_em": POLITICA_ATUALIZADA_EM,
+    })
+
+
 @never_cache
-@require_GET
+@require_safe
 def saude(request):
     """Usado pela hospedagem para saber se o site e o banco estão no ar.
     Não expõe detalhes técnicos: só 'ok' ou 'indisponivel'."""

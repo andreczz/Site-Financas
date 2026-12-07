@@ -15,7 +15,7 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 | 5b. Personalizar cartão: banco, cor, textura, troca de datas, fechamento "X dias antes do vencimento" | ✅ Concluída |
 | 5c. Início com resumos (gadgets, fase A) | ✅ Concluída |
 | 6. Metas e alertas, correções e estornos | ✅ Concluída |
-| 7. Publicação gratuita para testes | Próxima |
+| 7. Publicação gratuita para testes (Render + Neon + Brevo) | 🟡 Código pronto; falta criar as contas e publicar |
 | 8. Gadgets fase B (modo de edição) | — |
 
 ## Decisões combinadas
@@ -59,3 +59,18 @@ python3 manage.py createcachetable           # tabela usada pelo limite de tenta
 python3 -m pytest                         # roda os testes
 python3 manage.py runserver               # abre em http://localhost:8000
 ```
+
+## Publicar (Render + Neon + Brevo, plano gratuito)
+
+Nenhuma senha ou chave fica no GitHub. Elas são coladas direto no painel do Render.
+
+1. **Neon** (banco de dados): crie um projeto na região **AWS US East 1 (N. Virginia)**, a mesma do site. Copie o endereço de conexão (começa com `postgresql://`).
+2. **Brevo** (e-mails de cadastro e senha): crie a conta, cadastre e confirme um e-mail remetente em *Senders*, e gere uma chave em *SMTP & API → API Keys*.
+3. **Render** (site): *New → Blueprint*, escolha este repositório. O `render.yaml` cria o serviço. Preencha:
+   - `DATABASE_URL`: o endereço do Neon;
+   - `BREVO_API_KEY`: a chave do Brevo;
+   - `DJANGO_EMAIL_REMETENTE`: `Site Finanças <e-mail confirmado no Brevo>`;
+   - `DJANGO_CONTATO_PRIVACIDADE`: e-mail para pedidos sobre dados pessoais.
+4. A cada envio para o GitHub (ramo `main`), o Render publica de novo sozinho (`build.sh`: instala, prepara os arquivos e atualiza o banco).
+
+Limites do plano gratuito: o site dorme depois de 15 minutos sem acesso e leva cerca de 1 minuto para acordar; o banco tem 1 GB; o Brevo envia até 300 e-mails por dia.
