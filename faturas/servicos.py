@@ -65,9 +65,12 @@ def cadastrar_cartao(
         raise ValidationError(f"Limite de {MAX_CARTOES_POR_USUARIO} cartões por conta.")
 
     primeiro = not Cartao.objects.do_usuario(usuario).exists()
+    apelido = normalizar_apelido(apelido)
+    if Cartao.objects.do_usuario(usuario).filter(apelido=apelido).exists():
+        raise ValidationError({"apelido": "Você já tem um cartão com esse apelido."})
     cartao = Cartao(
         usuario=usuario,
-        apelido=normalizar_apelido(apelido),
+        apelido=apelido,
         instituicao=instituicao.strip(),
         dia_fechamento=dia_fechamento,
         dia_vencimento=dia_vencimento,

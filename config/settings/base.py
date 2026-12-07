@@ -75,6 +75,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.csp",
+                "contas.contexto.seguranca",
             ],
         },
     },
@@ -120,7 +121,7 @@ AUTHENTICATION_BACKENDS = [
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
 LOGIN_URL = "account_login"
-LOGIN_REDIRECT_URL = "inicio"
+LOGIN_REDIRECT_URL = "faturas:painel"
 ACCOUNT_LOGOUT_REDIRECT_URL = "inicio"
 
 ACCOUNT_LOGIN_METHODS = {"email"}

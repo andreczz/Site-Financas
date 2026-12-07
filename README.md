@@ -10,8 +10,8 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 | 2. Base do site (Django + PostgreSQL, segurança) | ✅ Concluída |
 | 3. Contas: e-mail e senha, Google, 2FA e passkeys | ✅ Concluída (Google e Apple aguardam credenciais) |
 | 4. Cartões (com apelido) e lançamentos | ✅ Concluída (regras e dados; telas na etapa 5) |
-| 5. Tela de registro rápido e resumo da fatura | Próxima |
-| 6. Metas e alertas, correções e estornos | — |
+| 5. Tela de registro rápido e resumo da fatura | ✅ Concluída |
+| 6. Metas e alertas, correções e estornos | Próxima |
 | 7. Publicação gratuita para testes | — |
 
 ## Decisões combinadas
@@ -19,8 +19,8 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 | Assunto | Decisão | Onde entra |
 |---|---|---|
 | Compra no dia do fechamento | Pergunta no cadastro de cada cartão ("fatura atual ou seguinte?"); padrão: seguinte | Etapa 4 ✅ |
-| Data da compra sem data informada | Data e hora do registro, no fuso configurado no celular (sem usar localização) | Regra ✅ / leitura do fuso na etapa 5 |
-| Duplicidade | Pedir confirmação só para compras repetidas na mesma mensagem; mensagens separadas são compras distintas | Núcleo ✅ / tela na etapa 5 |
+| Data da compra sem data informada | Data e hora do registro, no fuso configurado no celular (sem usar localização) | ✅ |
+| Duplicidade | Pedir confirmação só para compras repetidas na mesma mensagem; mensagens separadas são compras distintas | ✅ |
 | Bebidas e bares | Categoria "Entretenimento e lazer" (junto com ingressos, shows etc.) | Núcleo ✅ |
 
 ## Organização
@@ -35,6 +35,8 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 | `templates/allauth/`, `templates/account/` | Ajustes visuais e de tradução das telas de conta |
 | `faturas/` | Cartões, faturas, compras e parcelas; `servicos.py` concentra as regras de gravação |
 | `paginas/` | Página inicial e `/saude/` (verificação usada pela hospedagem) |
+| `faturas/views.py`, `faturas/templates/` | Telas: painel da fatura com registro rápido e cadastro de cartões |
+| `static/` | CSS, fonte IBM Plex Sans (licença OFL), ícones e manifesto para instalar no celular |
 | `tests/` | Testes automáticos |
 | `.env.example` | Modelo das variáveis de ambiente. O `.env` real nunca vai para o GitHub |
 | `docker-compose.yml` | PostgreSQL local, para quem for rodar no próprio computador |

@@ -1,0 +1,245 @@
+"""Telas de faturas e cartões.
+
+Regra de segurança: todo cartão vem de Cartao.objects.do_usuario(request.user).
+Um id de outra pessoa resulta em 404, sem revelar que o cartão existe.
+"""
+
+from datetime import date
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.db.models import Sum
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.views.decorators.http import require_http_methods, require_POST
+
+from nucleo.ciclos import ciclo_posterior, enquadrar_compra
+
+from .forms import EditarCartaoForm, NovoCartaoForm, RegistrarForm
+from .models import Cartao, Fatura, Parcela
+from .servicos import cadastrar_cartao, definir_cartao_padrao, hoje_do_usuario, registrar_texto
+
+SESSAO_ULTIMO_CARTAO = "ultimo_cartao_id"
+SESSAO_ULTIMO_REGISTRO = "ultimo_registro"
+MESES_NAVEGAVEIS = 60
+
+
+def _cartao_escolhido(request, cartoes):
+    """Cartão pedido na URL; senão o último usado; senão o padrão."""
+    por_apelido = {c.apelido: c for c in cartoes}
+    por_id = {c.pk: c for c in cartoes}
+    return (
+        por_apelido.get(request.GET.get("cartao", ""))
+        or por_id.get(request.session.get(SESSAO_ULTIMO_CARTAO))
+        or next((c for c in cartoes if c.padrao), None)
+        or cartoes[0]
+    )
+
+
+def _ciclo_da_referencia(cartao, hoje, ref: str):
+    """'2027-02' -> ciclo com vencimento em fevereiro de 2027. Inválido -> ciclo atual."""
+    atual = enquadrar_compra(cartao.config, hoje).ciclo
+    try:
+        ano, mes = (int(p) for p in ref.split("-"))
+        distancia = (ano * 12 + mes) - (atual.vencimento.year * 12 + atual.vencimento.month)
+    except (ValueError, AttributeError):
+        return atual, atual
+    if abs(distancia) > MESES_NAVEGAVEIS:
+        return atual, atual
+    return atual, ciclo_posterior(cartao.config, atual, distancia)
+
+
+def _dados_da_fatura(cartao, hoje, ref):
+    atual, ciclo = _ciclo_da_referencia(cartao, hoje, ref)
+    fatura = Fatura.objects.filter(cartao=cartao, vencimento=ciclo.vencimento).first()
+    total = fatura.total_centavos() if fatura else 0
+
+    if ciclo.vencimento == atual.vencimento:
+        situacao = "aberta"
+    elif ciclo.vencimento < atual.vencimento:
+        situacao = "fechada"
+    else:
+        situacao = "futura"
+
+    lancamentos = (
+        Parcela.objects.filter(fatura=fatura).select_related("compra").order_by(
+            "-compra__data_compra", "-compra__registrado_em", "numero"
+        )
+        if fatura else Parcela.objects.none()
+    )
+    comprometido = Parcela.objects.filter(
+        fatura__cartao=cartao, fatura__vencimento__gt=atual.vencimento
+    ).aggregate(t=Sum("valor_centavos"))["t"] or 0
+
+    meta = cartao.meta_centavos
+    return {
+        "ciclo": ciclo,
+        "situacao": situacao,
+        "fatura": fatura,
+        "total": total,
+        "saldo_inicial": fatura.saldo_inicial_centavos if fatura else 0,
+        "lancamentos": lancamentos,
+        "comprometido_futuro": comprometido,
+        "meta": meta,
+        "meta_percentual": (total * 100 // meta) if meta else None,
+        "meta_disponivel": max(meta - total, 0) if meta else None,
+        "meta_excedente": max(total - meta, 0) if meta else None,
+        "dias_fechamento": (ciclo.fechamento - hoje).days if situacao == "aberta" else None,
+        "dias_vencimento": (ciclo.vencimento - hoje).days if situacao != "fechada" else None,
+        "ref_anterior": _ref(ciclo_posterior(cartao.config, ciclo, -1)),
+        "ref_seguinte": _ref(ciclo_posterior(cartao.config, ciclo, 1)),
+        "ref_atual": _ref(atual),
+    }
+
+
+def _ref(ciclo) -> str:
+    return f"{ciclo.vencimento:%Y-%m}"
+
+
+@login_required
+def painel(request, form=None):
+    cartoes = list(Cartao.objects.do_usuario(request.user))
+    if not cartoes:
+        return render(request, "faturas/sem_cartao.html")
+
+    cartao = _cartao_escolhido(request, cartoes)
+    hoje = hoje_do_usuario(request.user)
+    if form is None:
+        form = RegistrarForm(usuario=request.user, initial={"cartao": cartao})
+
+    contexto = {
+        "cartoes": cartoes,
+        "cartao": cartao,
+        "form": form,
+        "registro": request.session.pop(SESSAO_ULTIMO_REGISTRO, None),
+        "hoje": hoje,
+    }
+    contexto.update(_dados_da_fatura(cartao, hoje, request.GET.get("ref", "")))
+    return render(request, "faturas/painel.html", contexto)
+
+
+@login_required
+@require_POST
+def registrar(request):
+    form = RegistrarForm(request.POST, usuario=request.user)
+    if not form.is_valid():
+        return painel(request, form=form)
+
+    usuario = request.user
+    fuso = form.cleaned_data["fuso"]
+    if fuso and fuso != usuario.fuso_horario:
+        usuario.fuso_horario = fuso
+        usuario.save(update_fields=["fuso_horario"])
+
+    cartao = form.cleaned_data["cartao"]
+    request.session[SESSAO_ULTIMO_CARTAO] = cartao.pk
+    resultado = registrar_texto(
+        usuario, form.cleaned_data["texto"],
+        cartao_padrao=cartao, confirmar_duplicadas=form.cleaned_data["confirmar"],
+    )
+
+    # Guarda o resumo na sessão e redireciona: recarregar a página não registra de novo.
+    request.session[SESSAO_ULTIMO_REGISTRO] = {
+        "compras": [_resumo(r) for r in resultado.registradas],
+        "erros": [{"linha": e.linha, "motivo": e.motivo} for e in resultado.erros],
+        "duplicadas": resultado.duplicadas,
+        "texto_pendente": form.cleaned_data["texto"] if resultado.precisa_confirmar else "",
+    }
+    # Se tudo caiu em outro cartão (via @apelido), mostra a fatura desse cartão.
+    usados = {r.compra.cartao for r in resultado.registradas}
+    destino = usados.pop() if len(usados) == 1 else cartao
+    request.session[SESSAO_ULTIMO_CARTAO] = destino.pk
+    return redirect(f"{reverse('faturas:painel')}?cartao={destino.apelido}")
+
+
+def _resumo(r) -> dict:
+    compra, cartao = r.compra, r.compra.cartao
+    meta = cartao.meta_centavos
+    return {
+        "descricao": compra.descricao,
+        "categoria": f"{compra.categoria} — {compra.subcategoria}" if compra.subcategoria else compra.categoria,
+        "cartao": cartao.apelido,
+        "data": compra.data_compra.strftime("%d/%m/%Y"),
+        "valor_total": compra.valor_total_centavos,
+        "parcelas": compra.quantidade_parcelas,
+        "valor_nesta_fatura": r.valor_nesta_fatura,
+        "comprometido_futuro": r.comprometido_futuro,
+        "fatura": r.fatura.vencimento.strftime("%m/%Y"),
+        "antes": r.total_fatura_antes,
+        "depois": r.total_fatura_depois,
+        "duvida_fechamento": compra.duvida_fechamento,
+        "meta": meta,
+        "meta_disponivel": (meta - r.total_fatura_depois) if meta else None,
+        "meta_percentual": (r.total_fatura_depois * 100 // meta) if meta else None,
+    }
+
+
+# ---------- Cartões ----------
+
+@login_required
+def cartoes(request):
+    return render(request, "faturas/cartoes.html", {"cartoes": Cartao.objects.do_usuario(request.user)})
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def novo_cartao(request):
+    form = NovoCartaoForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        dados = form.cleaned_data
+        try:
+            cartao = cadastrar_cartao(
+                request.user,
+                apelido=dados["apelido"],
+                instituicao=dados["instituicao"],
+                dia_fechamento=dados["dia_fechamento"],
+                dia_vencimento=dados["dia_vencimento"],
+                compras_no_dia_do_fechamento=dados["compras_no_dia_do_fechamento"],
+                meta_centavos=dados["meta"],
+                limite_centavos=dados["limite"],
+                saldo_inicial_centavos=dados["saldo_inicial"] or 0,
+                saldo_inicial_referencia=hoje_do_usuario(request.user),
+            )
+        except ValidationError as erro:
+            _copiar_erros(form, erro)
+        else:
+            messages.success(request, f"Cartão @{cartao.apelido} cadastrado.")
+            return redirect(f"{reverse('faturas:painel')}?cartao={cartao.apelido}")
+    return render(request, "faturas/cartao_form.html", {"form": form, "titulo": "Novo cartão"})
+
+
+def _copiar_erros(form, erro: ValidationError) -> None:
+    """Mostra no formulário os erros vindos da regra de cadastro."""
+    if not hasattr(erro, "error_dict"):
+        for mensagem in erro.messages:
+            form.add_error(None, mensagem)
+        return
+    for campo, lista in erro.message_dict.items():
+        destino = campo if campo in form.fields else None
+        for mensagem in lista:
+            form.add_error(destino, mensagem)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def editar_cartao(request, pk):
+    cartao = get_object_or_404(Cartao.objects.do_usuario(request.user), pk=pk)
+    form = EditarCartaoForm(request.POST or None, instance=cartao)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"Cartão @{cartao.apelido} atualizado.")
+        return redirect("faturas:cartoes")
+    return render(
+        request, "faturas/cartao_form.html",
+        {"form": form, "titulo": f"Editar @{cartao.apelido}", "cartao": cartao},
+    )
+
+
+@login_required
+@require_POST
+def tornar_padrao(request, pk):
+    cartao = get_object_or_404(Cartao.objects.do_usuario(request.user), pk=pk)
+    definir_cartao_padrao(request.user, cartao)
+    messages.success(request, f"@{cartao.apelido} agora é o cartão padrão.")
+    return redirect("faturas:cartoes")

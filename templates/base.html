@@ -3,19 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f766e">
+  <meta name="theme-color" content="#1F6B57">
   <title>{% block titulo %}Site Finanças{% endblock %}</title>
+  <link rel="preload" href="{% static 'fontes/ibm-plex-sans-latin-400-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'css/base.css' %}">
+  <link rel="manifest" href="{% static 'manifest.json' %}">
+  <link rel="icon" href="{% static 'icones/icone-192.png' %}" type="image/png">
+  <link rel="apple-touch-icon" href="{% static 'icones/icone-180.png' %}">
+  <meta name="apple-mobile-web-app-title" content="Finanças">
   {% block cabecalho_extra %}{% endblock %}
 </head>
 <body>
   <header class="topo">
     <a class="marca" href="{% url 'inicio' %}">Site Finanças</a>
     {% if user.is_authenticated %}
-      <form method="post" action="{% url 'account_logout' %}">
-        {% csrf_token %}
-        <button type="submit" class="botao-link">Sair</button>
-      </form>
+      <nav class="navegacao" aria-label="Principal">
+        <a href="{% url 'faturas:painel' %}">Fatura</a>
+        <a href="{% url 'faturas:cartoes' %}">Cartões</a>
+        <a href="{% url 'conta' %}">Conta</a>
+      </nav>
     {% endif %}
   </header>
   <main class="conteudo">

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block titulo %}{{ titulo }} · Site Finanças{% endblock %}
+
+{% block conteudo %}
+  <h1>{{ titulo }}</h1>
+
+  {% if cartao %}
+    <p class="dica">Para mudar os dias de fechamento e vencimento, cadastre o cartão de novo: alterar as datas mudaria faturas já registradas.</p>
+  {% endif %}
+
+  <form method="post" class="formulario" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="erros">{{ form.non_field_errors }}</div>{% endif %}
+    {% for campo in form %}
+      <div class="campo{% if campo.errors %} com-erro{% endif %}">
+        {% if campo.field.widget.input_type == "radio" %}
+          <fieldset>
+            <legend>{{ campo.label }}</legend>
+            {% for opcao in campo %}
+              <label class="opcao">{{ opcao.tag }} {{ opcao.choice_label }}</label>
+            {% endfor %}
+          </fieldset>
+        {% else %}
+          {{ campo.label_tag }}
+          {{ campo }}
+        {% endif %}
+        {% if campo.help_text %}<p class="dica">{{ campo.help_text }}</p>{% endif %}
+        {% for erro in campo.errors %}<p class="erro-campo">{{ erro }}</p>{% endfor %}
+      </div>
+    {% endfor %}
+    <button type="submit">{% if cartao %}Salvar alterações{% else %}Cadastrar cartão{% endif %}</button>
+    <a class="botao secundario" href="{% url 'faturas:cartoes' %}">Cancelar</a>
+  </form>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block titulo %}Conta · Site Finanças{% endblock %}
+
+{% block conteudo %}
+  <h1>Conta</h1>
+  <p>{{ user.email }}</p>
+
+  {% if sem_dois_fatores %}
+    <div class="alerta">
+      <p><strong>Proteja sua conta.</strong> Ative a verificação em dois fatores ou cadastre uma chave de acesso (Face ID ou digital).</p>
+      <a href="{% url 'mfa_index' %}">Ativar proteção</a>
+    </div>
+  {% endif %}
+
+  <ul class="lista-links">
+    <li><a href="{% url 'mfa_index' %}">Dois fatores e chaves de acesso</a></li>
+    <li><a href="{% url 'account_change_password' %}">Alterar senha</a></li>
+    <li><a href="{% url 'account_email' %}">E-mails da conta</a></li>
+    <li><a href="{% url 'usersessions_list' %}">Aparelhos conectados</a></li>
+  </ul>
+
+  <form method="post" action="{% url 'account_logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="botao secundario">Sair</button>
+  </form>
+{% endblock %}

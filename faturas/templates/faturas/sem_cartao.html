@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+
+{% block titulo %}Fatura · Site Finanças{% endblock %}
+
+{% block conteudo %}
+  <section class="vazio">
+    <h1>Cadastre seu primeiro cartão</h1>
+    <p>Com os dias de fechamento e vencimento, cada compra cai na fatura certa.</p>
+    <a class="botao" href="{% url 'faturas:novo_cartao' %}">Cadastrar cartão</a>
+  </section>
+{% endblock %}

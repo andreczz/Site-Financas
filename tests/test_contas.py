@@ -48,7 +48,7 @@ def test_cadastro_exige_confirmacao_do_email(client):
     assert len(mail.outbox) == 1  # e-mail com o código de confirmação
     # Ainda não está logado de verdade.
     assert "_auth_user_id" not in client.session
-    assert "Você entrou como" not in client.get("/").content.decode()
+    assert client.get("/fatura/").status_code == 302  # manda para o login
 
 
 def test_cadastro_recusa_senha_fraca(client):
@@ -85,7 +85,8 @@ def test_login_correto(client):
     criar_usuario()
     resposta = entrar(client)
     assert resposta.status_code == 302
-    pagina = client.get("/").content.decode()
+    assert client.get("/")["Location"] == "/fatura/"
+    pagina = client.get("/conta/").content.decode()
     assert "ana@exemplo.com" in pagina
     assert "Proteja sua conta" in pagina  # incentivo a ativar dois fatores
 
@@ -164,7 +165,7 @@ def test_login_com_dois_fatores_exige_codigo(client):
 
     client.post("/contas/2fa/authenticate/", {"code": _codigo_atual(segredo)})
     assert "_auth_user_id" in client.session
-    assert "Proteja sua conta" not in client.get("/").content.decode()
+    assert "Proteja sua conta" not in client.get("/conta/").content.decode()
 
 
 def test_paginas_de_seguranca_exigem_login(client):

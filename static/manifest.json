@@ -1,0 +1,16 @@
+{
+  "name": "Site Finanças",
+  "short_name": "Finanças",
+  "description": "Controle da fatura do cartão de crédito.",
+  "lang": "pt-BR",
+  "start_url": "/fatura/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#EEF2F0",
+  "theme_color": "#1F6B57",
+  "icons": [
+    {"src": "/static/icones/icone-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/static/icones/icone-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/static/icones/icone-512-mascaravel.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

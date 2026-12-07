@@ -1,9 +1,9 @@
 import logging
 
-from allauth.mfa.models import Authenticator
+from django.contrib.auth.decorators import login_required
 from django.db import connection
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
@@ -12,13 +12,15 @@ logger = logging.getLogger(__name__)
 
 @require_GET
 def inicio(request):
-    tem_dois_fatores = (
-        request.user.is_authenticated
-        and Authenticator.objects.filter(
-            user=request.user, type__in=[Authenticator.Type.TOTP, Authenticator.Type.WEBAUTHN]
-        ).exists()
-    )
-    return render(request, "paginas/inicio.html", {"tem_dois_fatores": tem_dois_fatores})
+    if request.user.is_authenticated:
+        return redirect("faturas:painel")
+    return render(request, "paginas/inicio.html")
+
+
+@login_required
+@require_GET
+def conta(request):
+    return render(request, "paginas/conta.html")
 
 
 @never_cache

@@ -1,31 +1,13 @@
 {% extends "base.html" %}
 
 {% block conteudo %}
-  {% if user.is_authenticated %}
-    <h1>Olá!</h1>
-    <p>Você entrou como <strong>{{ user.email }}</strong>.</p>
-
-    {% if not tem_dois_fatores %}
-      <div class="alerta">
-        <strong>Proteja sua conta.</strong>
-        Ative a verificação em dois fatores ou cadastre uma chave de acesso (Face ID, digital).
-        <a href="{% url 'mfa_index' %}">Ativar agora</a>
-      </div>
-    {% endif %}
-
-    <ul class="menu">
-      <li><a href="{% url 'mfa_index' %}">Segurança: dois fatores e chaves de acesso</a></li>
-      <li><a href="{% url 'account_change_password' %}">Alterar senha</a></li>
-      <li><a href="{% url 'account_email' %}">E-mails da conta</a></li>
-      <li><a href="{% url 'usersessions_list' %}">Aparelhos conectados</a></li>
-    </ul>
-    <p class="aviso">O controle da fatura chega nas próximas etapas.</p>
-  {% else %}
-    <h1>Site Finanças</h1>
-    <p>Controle da fatura do cartão, direto do celular.</p>
-    <p>
-      <a class="botao" href="{% url 'account_login' %}">Entrar</a>
-      <a class="botao secundario" href="{% url 'account_signup' %}">Criar conta</a>
+  <section class="apresentacao">
+    <p class="exemplo-digitacao" aria-hidden="true">uber 27,90</p>
+    <h1>Sua fatura em dia, antes do banco.</h1>
+    <p>Digite a compra do jeito que vier: o valor entra na fatura certa, já categorizado, com parcelas distribuídas pelos próximos meses.</p>
+    <p class="acoes">
+      <a class="botao" href="{% url 'account_signup' %}">Criar conta</a>
+      <a class="botao secundario" href="{% url 'account_login' %}">Entrar</a>
     </p>
-  {% endif %}
+  </section>
 {% endblock %}
