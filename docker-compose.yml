@@ -1,0 +1,16 @@
+# PostgreSQL para desenvolvimento local. Opcional: só para quem for rodar o site no próprio computador.
+# Uso: docker compose up -d
+services:
+  banco:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: financas
+      POSTGRES_PASSWORD: dev-local-apenas
+      POSTGRES_DB: financas
+    ports:
+      - "127.0.0.1:5432:5432"  # acessível só a partir do próprio computador
+    volumes:
+      - dados_banco:/var/lib/postgresql/data
+
+volumes:
+  dados_banco:
