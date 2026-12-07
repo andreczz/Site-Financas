@@ -4,28 +4,39 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 
 ## Estado atual
 
-**Etapa 1 — núcleo de regras (concluída).** Python puro, com testes automáticos:
-
-| Arquivo | O que faz |
+| Etapa | Situação |
 |---|---|
-| `nucleo/dinheiro.py` | Converte e formata valores; tudo em centavos inteiros |
-| `nucleo/interpretador.py` | Entende textos como `Uber 27,90`, `videogame 600 em 3x`, `mercado 150 ontem @nubank` |
-| `nucleo/categorias.py` | Categoriza por palavras-chave |
-| `nucleo/ciclos.py` | Decide em qual fatura a compra cai; sinaliza compras no dia do fechamento |
-| `nucleo/parcelas.py` | Divide parcelas sem perder centavos e distribui pelas faturas futuras |
+| 1. Núcleo de regras | ✅ Concluída |
+| 2. Base do site (Django + PostgreSQL, segurança) | ✅ Concluída |
+| 3. Contas: e-mail e senha, Google, 2FA e passkeys | Próxima |
+| 4. Cartões (com apelido) e lançamentos | — |
+| 5. Tela de registro rápido e resumo da fatura | — |
+| 6. Metas e alertas, correções e estornos | — |
+| 7. Publicação gratuita para testes | — |
 
-## Como rodar os testes
+## Organização
+
+| Pasta / arquivo | O que é |
+|---|---|
+| `nucleo/` | Regras em Python puro: valores, interpretação do texto, categorias, ciclos e parcelas |
+| `config/settings/base.py` | Configurações comuns, incluindo headers de segurança e CSP |
+| `config/settings/dev.py` | Desenvolvimento local (lê o arquivo `.env`) |
+| `config/settings/prod.py` | Produção: HTTPS obrigatório, cookies seguros, HSTS |
+| `paginas/` | Página inicial e `/saude/` (verificação usada pela hospedagem) |
+| `tests/` | Testes automáticos |
+| `.env.example` | Modelo das variáveis de ambiente. O `.env` real nunca vai para o GitHub |
+| `docker-compose.yml` | PostgreSQL local, para quem for rodar no próprio computador |
+
+## Rodar no próprio computador (opcional, para quem programa)
+
+Requisitos: Python 3.12 ou mais novo e Docker.
 
 ```bash
-python3 -m pip install pytest
-python3 -m pytest
+docker compose up -d                      # sobe o PostgreSQL local
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env                      # depois preencha DJANGO_SECRET_KEY
+python3 manage.py migrate
+python3 -m pytest                         # roda os testes
+python3 manage.py runserver               # abre em http://localhost:8000
 ```
-
-## Próximas etapas (v1)
-
-2. Projeto Django + PostgreSQL com configurações seguras
-3. Contas: e-mail e senha, Google, 2FA e chaves de acesso (passkeys)
-4. Cartões (com apelido) e lançamentos
-5. Tela de registro rápido e resumo da fatura
-6. Metas e alertas, correções e estornos
-7. Publicação gratuita para testes
