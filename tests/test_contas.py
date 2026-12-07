@@ -85,7 +85,7 @@ def test_login_correto(client):
     criar_usuario()
     resposta = entrar(client)
     assert resposta.status_code == 302
-    assert client.get("/")["Location"] == "/fatura/"
+    assert client.get("/").status_code == 200  # Início com os resumos
     pagina = client.get("/conta/").content.decode()
     assert "ana@exemplo.com" in pagina
     assert "Proteja sua conta" in pagina  # incentivo a ativar dois fatores

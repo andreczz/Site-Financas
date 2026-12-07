@@ -122,7 +122,7 @@ AUTHENTICATION_BACKENDS = [
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
 LOGIN_URL = "account_login"
-LOGIN_REDIRECT_URL = "faturas:painel"
+LOGIN_REDIRECT_URL = "inicio"
 ACCOUNT_LOGOUT_REDIRECT_URL = "inicio"
 
 ACCOUNT_LOGIN_METHODS = {"email"}

@@ -3,7 +3,7 @@
   "short_name": "Finanças",
   "description": "Controle da fatura do cartão de crédito.",
   "lang": "pt-BR",
-  "start_url": "/fatura/",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#F2F5F3",

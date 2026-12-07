@@ -13,8 +13,8 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 | 5. Tela de registro rápido e resumo da fatura | ✅ Concluída |
 | 5a. Novo visual (símbolo, cores, menu inferior, cartões desenhados) | ✅ Concluída |
 | 5b. Personalizar cartão: banco, cor, textura, troca de datas, fechamento "X dias antes do vencimento" | ✅ Concluída |
-| 5c. Início com resumos (gadgets, fase A) | Próxima |
-| 6. Metas e alertas, correções e estornos | — |
+| 5c. Início com resumos (gadgets, fase A) | ✅ Concluída |
+| 6. Metas e alertas, correções e estornos | Próxima |
 | 7. Publicação gratuita para testes | — |
 | 8. Gadgets fase B (modo de edição) | — |
 

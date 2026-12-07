@@ -1,11 +1,17 @@
 import logging
+from zoneinfo import ZoneInfo
 
 from allauth.mfa.models import Authenticator
 
 from django.contrib.auth.decorators import login_required
 from django.db import connection
 from django.http import JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import render
+from django.utils import timezone
+
+from faturas.forms import RegistrarForm
+from faturas.resumo import resumo_inicio
+from faturas.servicos import hoje_do_usuario
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
@@ -14,9 +20,21 @@ logger = logging.getLogger(__name__)
 
 @require_GET
 def inicio(request):
-    if request.user.is_authenticated:
-        return redirect("faturas:painel")
-    return render(request, "paginas/inicio.html")
+    if not request.user.is_authenticated:
+        return render(request, "paginas/inicio.html")
+    usuario = request.user
+    hoje = hoje_do_usuario(usuario)
+    resumo = resumo_inicio(usuario, hoje)
+    contexto = {"resumo": resumo, "saudacao": _saudacao(usuario)}
+    if resumo.faturas:
+        padrao = next((f.cartao for f in resumo.faturas if f.cartao.padrao), resumo.faturas[0].cartao)
+        contexto["form"] = RegistrarForm(usuario=usuario, initial={"cartao": padrao})
+    return render(request, "paginas/inicio_logado.html", contexto)
+
+
+def _saudacao(usuario) -> str:
+    hora = timezone.now().astimezone(ZoneInfo(usuario.fuso_horario)).hour
+    return "Bom dia" if 5 <= hora < 12 else "Boa tarde" if 12 <= hora < 18 else "Boa noite"
 
 
 @login_required
