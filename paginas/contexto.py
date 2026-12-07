@@ -11,6 +11,6 @@ def menu(request):
         return {"menu_ativo": "cartoes" if rota.url_name in CARTOES else "fatura"}
     if rota.url_name == "inicio":
         return {"menu_ativo": "inicio"}
-    if rota.url_name == "conta" or request.path.startswith("/contas/"):
+    if rota.url_name in {"conta", "seguranca"} or request.path.startswith("/contas/"):
         return {"menu_ativo": "conta"}
     return {"menu_ativo": ""}

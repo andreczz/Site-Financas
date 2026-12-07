@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% load visual %}
+
+{% block titulo %}Segurança · Site Finanças{% endblock %}
+{% block titulo_topo %}<h1 class="topo-titulo">Segurança</h1>{% endblock %}
+{% block topo_direita %}<a class="link-acao" href="{% url 'conta' %}">Voltar</a>{% endblock %}
+
+{% block conteudo %}
+  <p class="intro">Além da senha, use pelo menos uma destas proteções. Se alguém descobrir sua senha, ainda não consegue entrar.</p>
+
+  <ul class="lista-menu">
+    <li>
+      <a href="{% if totp_ativo %}{% url 'mfa_deactivate_totp' %}{% else %}{% url 'mfa_activate_totp' %}{% endif %}">
+        {% icone "app_codigo" %}
+        <span class="item-texto">Dois fatores (2FA)<small>{% if totp_ativo %}Ativa. Pede um código do app autenticador ao entrar.{% else %}Desativada. Use um app como Google Authenticator.{% endif %}</small></span>
+        <span class="estado{% if totp_ativo %} ligado{% endif %}">{% if totp_ativo %}Ativa{% else %}Ativar{% endif %}</span>
+      </a>
+    </li>
+    {% if tem_codigos %}
+      <li>
+        <a href="{% url 'mfa_view_recovery_codes' %}">
+          {% icone "lista" %}
+          <span class="item-texto">Códigos de recuperação<small>Para entrar se você perder o celular.</small></span>
+          {% icone "seta_dir" "ic seta" %}
+        </a>
+      </li>
+    {% endif %}
+    <li>
+      <a href="{% if chaves %}{% url 'mfa_list_webauthn' %}{% else %}{% url 'mfa_add_webauthn' %}{% endif %}">
+        {% icone "rosto" %}
+        <span class="item-texto">Chaves de acesso<small>{% if chaves %}{{ chaves }} cadastrada{{ chaves|pluralize }}. Entre com Face ID ou digital.{% else %}Entre com Face ID ou digital, sem digitar senha.{% endif %}</small></span>
+        <span class="estado{% if chaves %} ligado{% endif %}">{% if chaves %}Gerenciar{% else %}Cadastrar{% endif %}</span>
+      </a>
+    </li>
+  </ul>
+{% endblock %}

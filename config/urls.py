@@ -12,6 +12,7 @@ urlpatterns = [
     path("", views.inicio, name="inicio"),
     path("saude/", views.saude, name="saude"),
     path("conta/", views.conta, name="conta"),
+    path("conta/seguranca/", views.seguranca, name="seguranca"),
     path("fatura/", include("faturas.urls")),
     path("contas/", include("allauth.urls")),
     # Endereço do painel administrativo não óbvio, para reduzir tentativas automáticas.

@@ -518,3 +518,9 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 /* Caixas de marcar nas telas de conta: caixa e texto na mesma linha */
 .cartao-conta p:has(> input[type="checkbox"]) { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 10px; }
 .cartao-conta p:has(> input[type="checkbox"]) label { margin: 0; font-weight: 400; font-size: 0.9375rem; }
+
+/* Itens com duas linhas e um estado à direita (tela Segurança) */
+.lista-menu .item-texto { flex: 1; min-width: 0; padding: 12px 0; }
+.lista-menu .item-texto small { display: block; font-weight: 400; font-size: 0.8125rem; color: var(--suave); }
+.lista-menu .estado { flex: none; font-size: 0.8125rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--grifo-tom); color: var(--grifo-texto); }
+.lista-menu .estado.ligado { background: var(--cedula-tom); color: var(--cedula-escura); }

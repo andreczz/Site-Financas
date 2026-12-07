@@ -15,13 +15,13 @@
       {% icone "escudo" %}
       <div>
         <p><strong>Proteja sua conta.</strong> Ative a verificação em dois fatores ou cadastre uma chave de acesso (Face ID ou digital).</p>
-        <p><a href="{% url 'mfa_index' %}">Ativar proteção</a></p>
+        <p><a href="{% url 'seguranca' %}">Ativar proteção</a></p>
       </div>
     </div>
   {% endif %}
 
   <ul class="lista-menu">
-    <li><a href="{% url 'mfa_index' %}">{% icone "escudo" %}Dois fatores e chaves de acesso{% icone "seta_dir" "ic seta" %}</a></li>
+    <li><a href="{% url 'seguranca' %}">{% icone "escudo" %}Segurança{% icone "seta_dir" "ic seta" %}</a></li>
     <li><a href="{% url 'account_change_password' %}">{% icone "chave" %}Alterar senha{% icone "seta_dir" "ic seta" %}</a></li>
     <li><a href="{% url 'account_email' %}">{% icone "envelope" %}E-mails da conta{% icone "seta_dir" "ic seta" %}</a></li>
     <li><a href="{% url 'usersessions_list' %}">{% icone "aparelhos" %}Aparelhos conectados{% icone "seta_dir" "ic seta" %}</a></li>

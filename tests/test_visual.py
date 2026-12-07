@@ -77,3 +77,17 @@ def test_telas_de_conta_sem_dois_pontos_nos_rotulos(client):
     rotulos = re.findall(r"<label[^>]*>([^<]*)</label>", pagina)
     assert "E-mail" in rotulos and "Senha" in rotulos
     assert not any(r.strip().endswith(":") for r in rotulos)
+
+
+def test_conta_leva_para_seguranca_com_2fa_e_chaves(cliente_ana):
+    conta = cliente_ana.get("/conta/").content.decode()
+    assert "/conta/seguranca/" in conta and "Dois fatores e chaves de acesso" not in conta
+    pagina = cliente_ana.get("/conta/seguranca/").content.decode()
+    assert "Dois fatores (2FA)" in pagina and "Chaves de acesso" in pagina
+    assert "/contas/2fa/totp/activate/" in pagina and "/contas/2fa/webauthn/add/" in pagina
+    assert item_ativo(pagina) == "Conta"
+
+
+def test_seguranca_exige_login(client):
+    resposta = client.get("/conta/seguranca/")
+    assert resposta.status_code == 302 and "/contas/login/" in resposta["Location"]

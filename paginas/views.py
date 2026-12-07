@@ -1,5 +1,7 @@
 import logging
 
+from allauth.mfa.models import Authenticator
+
 from django.contrib.auth.decorators import login_required
 from django.db import connection
 from django.http import JsonResponse
@@ -21,6 +23,19 @@ def inicio(request):
 @require_GET
 def conta(request):
     return render(request, "paginas/conta.html")
+
+
+@login_required
+@require_GET
+def seguranca(request):
+    """Resumo das proteções da conta: dois fatores (app) e chaves de acesso."""
+    tipos = Authenticator.Type
+    meus = Authenticator.objects.filter(user=request.user)
+    return render(request, "paginas/seguranca.html", {
+        "totp_ativo": meus.filter(type=tipos.TOTP).exists(),
+        "tem_codigos": meus.filter(type=tipos.RECOVERY_CODES).exists(),
+        "chaves": meus.filter(type=tipos.WEBAUTHN).count(),
+    })
 
 
 @never_cache
