@@ -1,35 +1,70 @@
 {% extends "base.html" %}
+{% load static visual %}
 
 {% block titulo %}{{ titulo }} · Site Finanças{% endblock %}
+{% block titulo_topo %}<h1 class="topo-titulo">{{ titulo }}</h1>{% endblock %}
 
 {% block conteudo %}
-  <h1>{{ titulo }}</h1>
+  <div class="previa">{% include "faturas/partes/cartao_visual.html" with c=previa mini=True %}</div>
 
-  {% if cartao %}
-    <p class="dica">Para mudar os dias de fechamento e vencimento, cadastre o cartão de novo: alterar as datas mudaria faturas já registradas.</p>
-  {% endif %}
-
-  <form method="post" class="formulario" novalidate>
+  <form method="post" novalidate>
     {% csrf_token %}
-    {% if form.non_field_errors %}<div class="erros">{{ form.non_field_errors }}</div>{% endif %}
-    {% for campo in form %}
-      <div class="campo{% if campo.errors %} com-erro{% endif %}">
-        {% if campo.field.widget.input_type == "radio" %}
-          <fieldset>
-            <legend>{{ campo.label }}</legend>
-            {% for opcao in campo %}
-              <label class="opcao">{{ opcao.tag }} {{ opcao.choice_label }}</label>
-            {% endfor %}
-          </fieldset>
-        {% else %}
-          {{ campo.label_tag }}
-          {{ campo }}
-        {% endif %}
-        {% if campo.help_text %}<p class="dica">{{ campo.help_text }}</p>{% endif %}
-        {% for erro in campo.errors %}<p class="erro-campo">{{ erro }}</p>{% endfor %}
-      </div>
-    {% endfor %}
-    <button type="submit">{% if cartao %}Salvar alterações{% else %}Cadastrar cartão{% endif %}</button>
-    <a class="botao secundario" href="{% url 'faturas:cartoes' %}">Cancelar</a>
+    {% if form.non_field_errors %}<div class="erros">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+
+    {% if cartao %}
+      {# Edição: as datas não mudam aqui; a troca de datas com aviso vem em "Personalizar cartão". #}
+      <section class="grupo">
+        <h2 class="grupo-titulo">{% icone "cartoes" %}Identificação</h2>
+        {% include "faturas/partes/campo.html" with campo=form.instituicao %}
+      </section>
+      <section class="grupo">
+        <h2 class="grupo-titulo">{% icone "camadas" %}Meta e limite</h2>
+        <div class="dupla">
+          {% include "faturas/partes/campo.html" with campo=form.meta antes="R$" %}
+          {% include "faturas/partes/campo.html" with campo=form.limite antes="R$" %}
+        </div>
+      </section>
+      <p class="dica">Os dias de fechamento e vencimento ainda não podem ser alterados. Isso chega na próxima atualização, valendo a partir da fatura seguinte.</p>
+    {% else %}
+      <section class="grupo">
+        <h2 class="grupo-titulo">{% icone "cartoes" %}Identificação</h2>
+        {% include "faturas/partes/campo.html" with campo=form.apelido antes="@" %}
+        {% include "faturas/partes/campo.html" with campo=form.instituicao %}
+      </section>
+
+      <section class="grupo">
+        <h2 class="grupo-titulo">{% icone "cal_vence" %}Ciclo da fatura</h2>
+        <div class="dupla">
+          {% include "faturas/partes/campo.html" with campo=form.dia_fechamento antes="dia" %}
+          {% include "faturas/partes/campo.html" with campo=form.dia_vencimento antes="dia" %}
+        </div>
+        <fieldset class="campo{% if form.compras_no_dia_do_fechamento.errors %} com-erro{% endif %}">
+          <legend>{{ form.compras_no_dia_do_fechamento.label }}</legend>
+          {% for opcao in form.compras_no_dia_do_fechamento %}
+            <label class="opcao">{{ opcao.tag }}<span>{{ opcao.choice_label }}</span></label>
+          {% endfor %}
+          {% for erro in form.compras_no_dia_do_fechamento.errors %}<p class="erro-campo">{{ erro }}</p>{% endfor %}
+        </fieldset>
+      </section>
+
+      <details class="grupo"{% if form.meta.errors or form.limite.errors or form.saldo_inicial.errors or form.meta.value or form.limite.value or form.saldo_inicial.value %} open{% endif %}>
+        <summary>
+          <h2 class="grupo-titulo">{% icone "camadas" %}Valores opcionais<span class="exp-seta">{% icone "chevron" %}</span></h2>
+          <p class="exp-resumo">Meta de gastos, limite do banco e valor atual da fatura</p>
+        </summary>
+        {% include "faturas/partes/campo.html" with campo=form.meta antes="R$" %}
+        {% include "faturas/partes/campo.html" with campo=form.limite antes="R$" %}
+        {% include "faturas/partes/campo.html" with campo=form.saldo_inicial antes="R$" %}
+      </details>
+    {% endif %}
+
+    <div class="acoes-form">
+      <button type="submit" class="btn-cheio">{% if cartao %}Salvar alterações{% else %}Cadastrar cartão{% endif %}</button>
+      <a class="btn btn-texto btn-cheio" href="{% url 'faturas:cartoes' %}">Cancelar</a>
+    </div>
   </form>
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/previa-cartao.js' %}" defer></script>
 {% endblock %}

@@ -1,27 +1,34 @@
 {% extends "base.html" %}
+{% load visual %}
 
 {% block titulo %}Conta · Site Finanças{% endblock %}
+{% block titulo_topo %}<h1 class="topo-titulo">Conta</h1>{% endblock %}
 
 {% block conteudo %}
-  <h1>Conta</h1>
-  <p>{{ user.email }}</p>
+  <div class="perfil">
+    <span class="cat">{% icone "conta" %}</span>
+    <div><small>Entrou como</small><strong>{{ user.email }}</strong></div>
+  </div>
 
   {% if sem_dois_fatores %}
     <div class="alerta">
-      <p><strong>Proteja sua conta.</strong> Ative a verificação em dois fatores ou cadastre uma chave de acesso (Face ID ou digital).</p>
-      <a href="{% url 'mfa_index' %}">Ativar proteção</a>
+      {% icone "escudo" %}
+      <div>
+        <p><strong>Proteja sua conta.</strong> Ative a verificação em dois fatores ou cadastre uma chave de acesso (Face ID ou digital).</p>
+        <p><a href="{% url 'mfa_index' %}">Ativar proteção</a></p>
+      </div>
     </div>
   {% endif %}
 
-  <ul class="lista-links">
-    <li><a href="{% url 'mfa_index' %}">Dois fatores e chaves de acesso</a></li>
-    <li><a href="{% url 'account_change_password' %}">Alterar senha</a></li>
-    <li><a href="{% url 'account_email' %}">E-mails da conta</a></li>
-    <li><a href="{% url 'usersessions_list' %}">Aparelhos conectados</a></li>
+  <ul class="lista-menu">
+    <li><a href="{% url 'mfa_index' %}">{% icone "escudo" %}Dois fatores e chaves de acesso{% icone "seta_dir" "ic seta" %}</a></li>
+    <li><a href="{% url 'account_change_password' %}">{% icone "chave" %}Alterar senha{% icone "seta_dir" "ic seta" %}</a></li>
+    <li><a href="{% url 'account_email' %}">{% icone "envelope" %}E-mails da conta{% icone "seta_dir" "ic seta" %}</a></li>
+    <li><a href="{% url 'usersessions_list' %}">{% icone "aparelhos" %}Aparelhos conectados{% icone "seta_dir" "ic seta" %}</a></li>
   </ul>
 
   <form method="post" action="{% url 'account_logout' %}">
     {% csrf_token %}
-    <button type="submit" class="botao secundario">Sair</button>
+    <button type="submit" class="btn-contorno btn-cheio">{% icone "sair" %}Sair</button>
   </form>
 {% endblock %}

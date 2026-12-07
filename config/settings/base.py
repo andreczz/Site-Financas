@@ -76,6 +76,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "django.template.context_processors.csp",
                 "contas.contexto.seguranca",
+                "paginas.contexto.menu",
             ],
         },
     },
@@ -131,6 +132,14 @@ ACCOUNT_UNIQUE_EMAIL = True
 # Só entra quem confirmou o e-mail. Confirmação por código de 6 caracteres:
 # mais prático no celular do que clicar em link.
 ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+ACCOUNT_FORMS = {
+    "login": "contas.forms.EntrarForm",
+    "signup": "contas.forms.CadastroForm",
+    "change_password": "contas.forms.TrocarSenhaForm",
+    "reset_password": "contas.forms.RedefinirSenhaForm",
+    "reset_password_from_key": "contas.forms.NovaSenhaForm",
+    "add_email": "contas.forms.AdicionarEmailForm",
+}
 ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
 # Não revela se um e-mail já tem conta (evita descobrir quem usa o site).
 ACCOUNT_PREVENT_ENUMERATION = True

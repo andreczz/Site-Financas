@@ -1,37 +1,52 @@
-{% load static %}<!DOCTYPE html>
+{% load static visual %}<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1F6B57">
+  <meta name="theme-color" content="#F2F5F3">
   <title>{% block titulo %}Site Finanças{% endblock %}</title>
   <link rel="preload" href="{% static 'fontes/ibm-plex-sans-latin-400-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% static 'fontes/ibm-plex-sans-latin-700-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'css/base.css' %}">
   <link rel="manifest" href="{% static 'manifest.json' %}">
-  <link rel="icon" href="{% static 'icones/icone-192.png' %}" type="image/png">
+  <link rel="icon" href="{% static 'icones/simbolo.svg' %}" type="image/svg+xml">
+  <link rel="icon" href="{% static 'icones/icone-192.png' %}" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="{% static 'icones/icone-180.png' %}">
   <meta name="apple-mobile-web-app-title" content="Finanças">
   {% block cabecalho_extra %}{% endblock %}
 </head>
-<body>
+<body class="{% if user.is_authenticated %}com-menu{% endif %} {% block classe_pagina %}{% endblock %}">
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
   <header class="topo">
-    <a class="marca" href="{% url 'inicio' %}">Site Finanças</a>
-    {% if user.is_authenticated %}
-      <nav class="navegacao" aria-label="Principal">
-        <a href="{% url 'faturas:painel' %}">Fatura</a>
-        <a href="{% url 'faturas:cartoes' %}">Cartões</a>
-        <a href="{% url 'conta' %}">Conta</a>
-      </nav>
-    {% endif %}
+    <a class="topo-marca" href="{% url 'inicio' %}" aria-label="Site Finanças, início">{% simbolo %}</a>
+    {% block titulo_topo %}{% endblock %}
+    <div class="topo-dir">{% block topo_direita %}{% endblock %}</div>
   </header>
-  <main class="conteudo">
+
+  <main class="conteudo" id="conteudo">
     {% if messages %}
-      <ul class="mensagens">
-        {% for message in messages %}<li class="mensagem {{ message.tags }}">{{ message }}</li>{% endfor %}
+      <ul class="mensagens" aria-live="polite">
+        {% for message in messages %}<li class="mensagem {{ message.tags }}">{% if message.level_tag == "success" %}{% icone "check" %}{% else %}{% icone "alerta" %}{% endif %}<span>{{ message }}</span></li>{% endfor %}
       </ul>
     {% endif %}
     {% block conteudo %}{% endblock %}
   </main>
+
+  {% if user.is_authenticated %}
+    <nav class="menu" aria-label="Principal">
+      <div class="menu-itens">
+        {% url 'inicio' as url_inicio %}{% url 'faturas:painel' as url_fatura %}{% url 'faturas:cartoes' as url_cartoes %}{% url 'conta' as url_conta %}
+        <a class="menu-item{% if menu_ativo == 'inicio' %} ativo{% endif %}" href="{{ url_inicio }}"{% if menu_ativo == 'inicio' %} aria-current="page"{% endif %}>
+          <span class="menu-icone">{% if menu_ativo == 'inicio' %}{% icone "inicio_cheio" %}{% else %}{% icone "inicio" %}{% endif %}</span>Início</a>
+        <a class="menu-item{% if menu_ativo == 'fatura' %} ativo{% endif %}" href="{{ url_fatura }}"{% if menu_ativo == 'fatura' %} aria-current="page"{% endif %}>
+          <span class="menu-icone">{% if menu_ativo == 'fatura' %}{% icone "fatura_cheio" %}{% else %}{% icone "fatura" %}{% endif %}</span>Fatura</a>
+        <a class="menu-item{% if menu_ativo == 'cartoes' %} ativo{% endif %}" href="{{ url_cartoes }}"{% if menu_ativo == 'cartoes' %} aria-current="page"{% endif %}>
+          <span class="menu-icone">{% if menu_ativo == 'cartoes' %}{% icone "cartoes_cheio" %}{% else %}{% icone "cartoes" %}{% endif %}</span>Cartões</a>
+        <a class="menu-item{% if menu_ativo == 'conta' %} ativo{% endif %}" href="{{ url_conta }}"{% if menu_ativo == 'conta' %} aria-current="page"{% endif %}>
+          <span class="menu-icone">{% if menu_ativo == 'conta' %}{% icone "conta_cheio" %}{% else %}{% icone "conta" %}{% endif %}</span>Conta</a>
+      </div>
+    </nav>
+  {% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>

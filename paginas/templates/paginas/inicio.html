@@ -1,13 +1,34 @@
 {% extends "base.html" %}
+{% load visual %}
+
+{% block topo_direita %}<a class="link-acao" href="{% url 'account_login' %}">Entrar</a>{% endblock %}
 
 {% block conteudo %}
-  <section class="apresentacao">
-    <p class="exemplo-digitacao" aria-hidden="true">uber 27,90</p>
-    <h1>Sua fatura em dia, antes do banco.</h1>
-    <p>Digite a compra do jeito que vier: o valor entra na fatura certa, já categorizado, com parcelas distribuídas pelos próximos meses.</p>
-    <p class="acoes">
-      <a class="botao" href="{% url 'account_signup' %}">Criar conta</a>
-      <a class="botao secundario" href="{% url 'account_login' %}">Entrar</a>
-    </p>
+  <section class="demo" aria-label="Exemplo: você digita “uber 27,90” e a compra entra na fatura como Transporte, R$ 27,90.">
+    <div aria-hidden="true">
+      <span class="demo-rotulo">Você digita</span>
+      <p class="bolha">uber 27,90</p>
+      <div class="demo-seta">
+        {% icone "brilho" "ic brilho" %}
+        <svg class="trilha" viewBox="0 0 40 46" focusable="false"><path d="M20 2v34"/><path d="m13 30 7 7 7-7"/></svg>
+      </div>
+      <span class="demo-rotulo">Entra na fatura</span>
+      <div class="recibo-papel">
+        <div class="lin"><i></i><b></b></div>
+        <div class="lancamento">
+          <span class="cat">{% icone "carro" %}</span>
+          <span><strong>Transporte · R$ 27,90</strong><small>Uber e 99, na fatura certa do cartão</small></span>
+        </div>
+        <div class="lin"><i class="curto"></i><b></b></div>
+      </div>
+    </div>
   </section>
+
+  <h1 class="chamada">Sua fatura em dia, antes do banco.</h1>
+  <p class="apoio">Escreva a compra como vier. Ela entra na fatura certa, já categorizada, com as parcelas nos meses seguintes.</p>
+  <div class="acoes-inicio">
+    <a class="btn" href="{% url 'account_signup' %}">Criar conta</a>
+    <a class="btn btn-contorno" href="{% url 'account_login' %}">Entrar</a>
+  </div>
+  <p class="garantia">{% icone "cadeado" %}<span>Não pede acesso ao seu banco nem dados do cartão. Você só digita o que gastou.</span></p>
 {% endblock %}

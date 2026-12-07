@@ -39,7 +39,7 @@ class RegistrarForm(forms.Form):
     texto = forms.CharField(
         max_length=TAMANHO_MAXIMO_TEXTO,
         widget=forms.Textarea(attrs={
-            "rows": 2,
+            "rows": 1,
             "placeholder": "uber 27,90",
             "autocomplete": "off",
             "autocapitalize": "none",
@@ -78,11 +78,11 @@ class NovoCartaoForm(SemDoisPontos, forms.Form):
     )
     instituicao = forms.CharField(label="Banco", max_length=60)
     dia_fechamento = forms.IntegerField(
-        label="Dia do fechamento", min_value=1, max_value=31,
+        label="Fechamento", min_value=1, max_value=31,
         widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
     )
     dia_vencimento = forms.IntegerField(
-        label="Dia do vencimento", min_value=1, max_value=31,
+        label="Vencimento", min_value=1, max_value=31,
         widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
     )
     compras_no_dia_do_fechamento = forms.ChoiceField(
@@ -91,17 +91,17 @@ class NovoCartaoForm(SemDoisPontos, forms.Form):
         initial=Cartao.NoDiaDoFechamento.SEGUINTE,
         widget=forms.RadioSelect,
     )
-    meta = CampoDinheiro(label="Meta de gastos por fatura (opcional)")
-    limite = CampoDinheiro(label="Limite do banco (opcional)")
+    meta = CampoDinheiro(label="Meta por fatura")
+    limite = CampoDinheiro(label="Limite do banco")
     saldo_inicial = CampoDinheiro(
-        label="Valor atual da fatura (opcional)",
+        label="Valor atual da fatura",
         help_text="O que a fatura já tem hoje, antes de você começar a registrar aqui.",
     )
 
 
 class EditarCartaoForm(SemDoisPontos, forms.ModelForm):
-    meta = CampoDinheiro(label="Meta de gastos por fatura (opcional)")
-    limite = CampoDinheiro(label="Limite do banco (opcional)")
+    meta = CampoDinheiro(label="Meta por fatura")
+    limite = CampoDinheiro(label="Limite do banco")
 
     class Meta:
         model = Cartao

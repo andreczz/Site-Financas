@@ -1,56 +1,57 @@
 {% extends "base.html" %}
-{% load static dinheiro %}
+{% load static dinheiro visual %}
 
 {% block titulo %}Fatura @{{ cartao.apelido }} · Site Finanças{% endblock %}
+{% block titulo_topo %}<p class="topo-titulo">Fatura</p>{% endblock %}
 
 {% block conteudo %}
   {% if cartoes|length > 1 %}
-    <nav class="trilho-cartoes" aria-label="Cartões">
+    <nav class="trilho" aria-label="Cartões">
       {% for c in cartoes %}
-        <a href="?cartao={{ c.apelido }}"{% if c == cartao %} aria-current="true"{% endif %}>@{{ c.apelido }}</a>
+        <a class="chip" href="?cartao={{ c.apelido }}"{% if c == cartao %} aria-current="true"{% endif %}><i class="pinta {{ c|estilo_cartao }}"></i>@{{ c.apelido }}</a>
       {% endfor %}
     </nav>
   {% endif %}
 
   <section class="extrato" aria-labelledby="titulo-fatura">
-    <div class="extrato-cabecalho">
-      <h1 id="titulo-fatura">
-        Fatura de {{ ciclo.vencimento|date:"F"|lower }}
-        <span class="situacao situacao-{{ situacao }}">{{ situacao }}</span>
-      </h1>
-      <p class="extrato-cartao">@{{ cartao.apelido }}, {{ cartao.instituicao }}</p>
-    </div>
+    <h1 id="titulo-fatura" class="ext-titulo">
+      Fatura de {{ ciclo.vencimento|date:"F"|lower }}
+      <span class="sit sit-{{ situacao }}">{{ situacao }}</span>
+    </h1>
+    <p class="ext-cartao">@{{ cartao.apelido }}, {{ cartao.instituicao }}</p>
 
-    <p class="extrato-total">{{ total|brl }}</p>
+    <p class="ext-total"><span class="moeda">R$</span>{{ total|brl_numero }}</p>
 
     {% if meta %}
-      <div class="meta">
+      <div class="meta{% if meta_percentual >= 100 %} estourou{% elif meta_percentual >= 75 %} atencao{% endif %}">
         <meter min="0" max="{{ meta }}" value="{{ total }}"
-               class="{% if meta_percentual >= 100 %}estourou{% elif meta_percentual >= 75 %}atencao{% endif %}">
-          {{ meta_percentual }}%
-        </meter>
-        <p>
-          {{ meta_percentual }}% da meta de {{ meta|brl }}.
-          {% if meta_excedente %}Passou {{ meta_excedente|brl }} da meta.{% else %}Restam {{ meta_disponivel|brl }}.{% endif %}
+               class="{% if meta_percentual >= 100 %}estourou{% elif meta_percentual >= 75 %}atencao{% endif %}">{{ meta_percentual }}%</meter>
+        <p class="meta-linha">
+          <span><strong>{{ meta_percentual }}%</strong> da meta de {{ meta|brl }}</span>
+          {% if meta_excedente %}
+            <span class="resta">Passou <strong>{{ meta_excedente|brl }}</strong></span>
+          {% else %}
+            <span class="resta">Restam <strong>{{ meta_disponivel|brl }}</strong></span>
+          {% endif %}
         </p>
       </div>
     {% endif %}
 
-    <dl class="extrato-datas">
+    <dl class="ext-datas">
       {% if dias_fechamento is not None %}
-        <div><dt>Fecha</dt><dd>{{ ciclo.fechamento|date:"d/m" }}{% if dias_fechamento == 0 %}, hoje{% else %}, em {{ dias_fechamento }} dia{{ dias_fechamento|pluralize }}{% endif %}</dd></div>
+        <div>{% icone "cal_fecha" %}<dt>Fecha</dt><dd>{{ ciclo.fechamento|date:"d/m" }}{% if dias_fechamento == 0 %}, hoje{% else %}, em {{ dias_fechamento }} dia{{ dias_fechamento|pluralize }}{% endif %}</dd></div>
       {% else %}
-        <div><dt>Fechou</dt><dd>{{ ciclo.fechamento|date:"d/m/Y" }}</dd></div>
+        <div>{% icone "cal_fecha" %}<dt>{% if situacao == "futura" %}Fecha{% else %}Fechou{% endif %}</dt><dd>{{ ciclo.fechamento|date:"d/m/Y" }}</dd></div>
       {% endif %}
-      <div><dt>Vence</dt><dd>{{ ciclo.vencimento|date:"d/m/Y" }}</dd></div>
-      {% if saldo_inicial %}<div><dt>Valor inicial</dt><dd>{{ saldo_inicial|brl }}</dd></div>{% endif %}
-      {% if comprometido_futuro %}<div><dt>Já comprometido nas próximas</dt><dd>{{ comprometido_futuro|brl }}</dd></div>{% endif %}
+      <div>{% icone "cal_vence" %}<dt>Vence</dt><dd>{{ ciclo.vencimento|date:"d/m/Y" }}</dd></div>
+      {% if saldo_inicial %}<div>{% icone "inicial" %}<dt>Valor inicial</dt><dd>{{ saldo_inicial|brl }}</dd></div>{% endif %}
+      {% if comprometido_futuro %}<div>{% icone "camadas" %}<dt>Parcelas futuras</dt><dd>{{ comprometido_futuro|brl }}</dd></div>{% endif %}
     </dl>
 
-    <nav class="extrato-navegacao" aria-label="Outras faturas">
-      <a href="?cartao={{ cartao.apelido }}&amp;ref={{ ref_anterior }}">Anterior</a>
-      {% if situacao != "aberta" %}<a href="?cartao={{ cartao.apelido }}&amp;ref={{ ref_atual }}">Fatura aberta</a>{% endif %}
-      <a href="?cartao={{ cartao.apelido }}&amp;ref={{ ref_seguinte }}">Seguinte</a>
+    <nav class="ext-nav" aria-label="Outras faturas">
+      <a href="?cartao={{ cartao.apelido }}&amp;ref={{ ref_anterior }}">{% icone "seta_esq" %}{{ ciclo_anterior.vencimento|date:"F"|capfirst }}</a>
+      {% if situacao != "aberta" %}<a class="voltar-aberta" href="?cartao={{ cartao.apelido }}&amp;ref={{ ref_atual }}">Fatura aberta</a>{% endif %}
+      <a href="?cartao={{ cartao.apelido }}&amp;ref={{ ref_seguinte }}">{{ ciclo_seguinte.vencimento|date:"F"|capfirst }}{% icone "seta_dir" %}</a>
     </nav>
   </section>
 
@@ -58,30 +59,34 @@
     <section class="resultado" aria-live="polite">
       {% if registro.duplicadas %}
         <div class="alerta">
-          <p><strong>Esta mensagem tem compras repetidas.</strong> Nada foi registrado ainda.</p>
-          <ul>{% for grupo in registro.duplicadas %}<li>{{ grupo.0 }} ({{ grupo|length }} vezes)</li>{% endfor %}</ul>
-          <form method="post" action="{% url 'faturas:registrar' %}">
-            {% csrf_token %}
-            <input type="hidden" name="texto" value="{{ registro.texto_pendente }}">
-            <input type="hidden" name="cartao" value="{{ cartao.pk }}">
-            <input type="hidden" name="confirmar" value="on">
-            <button type="submit">Registrar todas</button>
-            <a class="botao secundario" href="?cartao={{ cartao.apelido }}">Cancelar</a>
-          </form>
+          {% icone "alerta" %}
+          <div>
+            <p><strong>Esta mensagem tem compras repetidas.</strong> Nada foi registrado ainda.</p>
+            <ul>{% for grupo in registro.duplicadas %}<li>{{ grupo.0 }} ({{ grupo|length }} vezes)</li>{% endfor %}</ul>
+            <form method="post" action="{% url 'faturas:registrar' %}" class="alerta-acoes">
+              {% csrf_token %}
+              <input type="hidden" name="texto" value="{{ registro.texto_pendente }}">
+              <input type="hidden" name="cartao" value="{{ cartao.pk }}">
+              <input type="hidden" name="confirmar" value="on">
+              <button type="submit">Registrar todas</button>
+              <a class="btn btn-contorno" href="?cartao={{ cartao.apelido }}">Cancelar</a>
+            </form>
+          </div>
         </div>
       {% endif %}
 
       {% for c in registro.compras %}
-        <article class="recibo">
-          <h2>Registrada: {{ c.descricao }}</h2>
+        <article class="confirmacao">
+          <header class="conf-topo">
+            {% icone "check" "ic ok" %}
+            <div><h2>Registrada: {{ c.descricao }}</h2><small>{{ c.categoria }}</small></div>
+            <span class="conf-valor">{{ c.valor_total|brl }}</span>
+          </header>
           <dl>
-            <div><dt>Categoria</dt><dd>{{ c.categoria }}</dd></div>
             {% if c.parcelas > 1 %}
-              <div><dt>Valor</dt><dd>{{ c.valor_total|brl }} em {{ c.parcelas }}x</dd></div>
+              <div><dt>Parcelamento</dt><dd>{{ c.parcelas }}x</dd></div>
               <div><dt>Nesta fatura</dt><dd>{{ c.valor_nesta_fatura|brl }}</dd></div>
               <div><dt>Próximas faturas</dt><dd>{{ c.comprometido_futuro|brl }}</dd></div>
-            {% else %}
-              <div><dt>Valor</dt><dd>{{ c.valor_total|brl }}</dd></div>
             {% endif %}
             <div><dt>Fatura anterior</dt><dd>{{ c.antes|brl }}</dd></div>
             <div><dt>Fatura atualizada</dt><dd>{{ c.depois|brl }}</dd></div>
@@ -108,34 +113,35 @@
 
   <form class="registro" method="post" action="{% url 'faturas:registrar' %}">
     {% csrf_token %}
-    <label for="{{ form.texto.id_for_label }}">Nova compra</label>
-    {{ form.texto }}
-    {% if form.texto.errors %}<p class="erro-campo">{{ form.texto.errors.0 }}</p>{% endif %}
-    <div class="registro-acoes">
+    <label class="registro-rotulo" for="{{ form.texto.id_for_label }}">Nova compra</label>
+    <div class="campo-registro">
+      {{ form.texto }}
       <label class="visualmente-oculto" for="{{ form.cartao.id_for_label }}">Cartão</label>
       {{ form.cartao }}
-      <button type="submit">Registrar</button>
+      <button type="submit" class="enviar">{% icone "seta_cima" %}<span class="visualmente-oculto">Registrar</span></button>
     </div>
+    {% if form.texto.errors %}<p class="erro-campo">{{ form.texto.errors.0 }}</p>{% endif %}
     {{ form.fuso }}
-    <p class="dica">Ex.: <kbd>mercado 150</kbd>, <kbd>tênis 600 em 3x</kbd>, <kbd>pizza 40 ontem</kbd>. Uma compra por linha.</p>
+    <p class="dica">Ex.: <kbd>mercado 150</kbd> <kbd>tênis 600 em 3x</kbd> <kbd>pizza 40 ontem</kbd> Uma compra por linha.</p>
   </form>
 
-  <section class="lancamentos" aria-labelledby="titulo-lancamentos">
-    <h2 id="titulo-lancamentos">Compras nesta fatura</h2>
+  <section aria-labelledby="titulo-lancamentos">
+    <h2 id="titulo-lancamentos" class="lista-titulo">Compras nesta fatura{% if lancamentos %} <span class="conta-itens">{{ lancamentos|length }}</span>{% endif %}</h2>
     {% if lancamentos %}
       <ol class="linhas">
         {% for p in lancamentos %}
           <li>
-            <span class="linha-descricao">
-              {{ p.compra.descricao }}{% if p.compra.parcelada %} <span class="parcela">{{ p.numero }}/{{ p.compra.quantidade_parcelas }}</span>{% endif %}
+            <span class="cat">{% icone p.compra.categoria|icone_categoria:p.compra.subcategoria %}</span>
+            <span class="l-desc">
+              <strong>{{ p.compra.descricao }}{% if p.compra.parcelada %} <span class="parcela">{{ p.numero }}/{{ p.compra.quantidade_parcelas }}</span>{% endif %}</strong>
+              <small>{{ p.compra.data_compra|date:"d/m" }}, {{ p.compra.categoria }}{% if p.compra.subcategoria %} — {{ p.compra.subcategoria }}{% endif %}</small>
             </span>
-            <span class="linha-valor">{{ p.valor_centavos|brl }}</span>
-            <span class="linha-detalhe">{{ p.compra.data_compra|date:"d/m" }}, {{ p.compra.categoria }}{% if p.compra.subcategoria %} — {{ p.compra.subcategoria }}{% endif %}</span>
+            <span class="l-valor">{{ p.valor_centavos|brl }}</span>
           </li>
         {% endfor %}
       </ol>
     {% else %}
-      <p class="vazio-lista">Nenhuma compra registrada nesta fatura.</p>
+      <p class="vazio-lista">Nenhuma compra nesta fatura ainda.</p>
     {% endif %}
   </section>
 {% endblock %}

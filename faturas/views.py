@@ -73,6 +73,8 @@ def _dados_da_fatura(cartao, hoje, ref):
     ).aggregate(t=Sum("valor_centavos"))["t"] or 0
 
     meta = cartao.meta_centavos
+    anterior = ciclo_posterior(cartao.config, ciclo, -1)
+    seguinte = ciclo_posterior(cartao.config, ciclo, 1)
     return {
         "ciclo": ciclo,
         "situacao": situacao,
@@ -87,8 +89,10 @@ def _dados_da_fatura(cartao, hoje, ref):
         "meta_excedente": max(total - meta, 0) if meta else None,
         "dias_fechamento": (ciclo.fechamento - hoje).days if situacao == "aberta" else None,
         "dias_vencimento": (ciclo.vencimento - hoje).days if situacao != "fechada" else None,
-        "ref_anterior": _ref(ciclo_posterior(cartao.config, ciclo, -1)),
-        "ref_seguinte": _ref(ciclo_posterior(cartao.config, ciclo, 1)),
+        "ciclo_anterior": anterior,
+        "ciclo_seguinte": seguinte,
+        "ref_anterior": _ref(anterior),
+        "ref_seguinte": _ref(seguinte),
         "ref_atual": _ref(atual),
     }
 
@@ -206,7 +210,22 @@ def novo_cartao(request):
         else:
             messages.success(request, f"Cartão @{cartao.apelido} cadastrado.")
             return redirect(f"{reverse('faturas:painel')}?cartao={cartao.apelido}")
-    return render(request, "faturas/cartao_form.html", {"form": form, "titulo": "Novo cartão"})
+    return render(
+        request, "faturas/cartao_form.html",
+        {"form": form, "titulo": "Novo cartão", "previa": _previa_do_formulario(form)},
+    )
+
+
+def _previa_do_formulario(form) -> dict:
+    """Dados para desenhar a prévia do cartão com o que já foi digitado."""
+    def valor(nome):
+        return str(form[nome].value() or "").strip()[:30]
+    return {
+        "apelido": valor("apelido").lower().lstrip("@"),
+        "instituicao": valor("instituicao"),
+        "dia_fechamento": valor("dia_fechamento"),
+        "dia_vencimento": valor("dia_vencimento"),
+    }
 
 
 def _copiar_erros(form, erro: ValidationError) -> None:
@@ -232,7 +251,7 @@ def editar_cartao(request, pk):
         return redirect("faturas:cartoes")
     return render(
         request, "faturas/cartao_form.html",
-        {"form": form, "titulo": f"Editar @{cartao.apelido}", "cartao": cartao},
+        {"form": form, "titulo": f"Editar @{cartao.apelido}", "cartao": cartao, "previa": cartao},
     )
 
 

@@ -1,0 +1,15 @@
+{% load dinheiro visual %}{# Cartão desenhado. Variáveis: c (cartão), link (opcional), mini (opcional). #}
+<{% if link %}a href="{{ link }}"{% else %}div{% endif %} class="cv {{ c|estilo_cartao }}{% if mini %} cv-mini{% endif %}"{% if mini %} id="previa-cartao"{% endif %}>
+  <div class="cv-topo">
+    <span class="cv-banco" data-previa="banco">{{ c.instituicao|default:"Banco" }}</span>
+    {% if c.padrao %}<span class="selo-padrao">{% icone "estrela" "ic mini" %}Padrão</span>{% endif %}
+  </div>
+  <span class="cv-chip"></span>
+  <p class="cv-apelido">@<span data-previa="apelido">{{ c.apelido|default:"apelido" }}</span></p>
+  <dl class="cv-dados">
+    <div><dt>Fecha</dt><dd>dia <span data-previa="fecha">{{ c.dia_fechamento|default:"–" }}</span></dd></div>
+    <div><dt>Vence</dt><dd>dia <span data-previa="vence">{{ c.dia_vencimento|default:"–" }}</span></dd></div>
+    <div><dt>Meta</dt><dd>{% if c.meta_centavos %}{{ c.meta_centavos|brl }}{% else %}Sem meta{% endif %}</dd></div>
+  </dl>
+  {% if mini %}<span class="previa-rotulo">Prévia</span>{% endif %}
+</{% if link %}a{% else %}div{% endif %}>

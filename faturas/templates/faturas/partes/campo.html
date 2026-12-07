@@ -1,0 +1,14 @@
+{# Um campo de formulário. Variáveis: campo, antes ("@", "dia" ou "R$", opcional). #}
+<div class="campo{% if campo.errors %} com-erro{% endif %}">
+  {{ campo.label_tag }}
+  {% if antes %}
+    <div class="entrada {% if antes == '@' %}com-arroba{% elif antes == 'dia' %}com-dia{% else %}com-reais{% endif %}">
+      <span class="entrada-antes{% if antes == '@' %} arroba{% endif %}" aria-hidden="true">{{ antes }}</span>
+      {{ campo }}
+    </div>
+  {% else %}
+    {{ campo }}
+  {% endif %}
+  {% if campo.help_text %}<p class="dica" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</p>{% endif %}
+  {% for erro in campo.errors %}<p class="erro-campo">{{ erro }}</p>{% endfor %}
+</div>

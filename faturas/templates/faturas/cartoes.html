@@ -1,42 +1,38 @@
 {% extends "base.html" %}
-{% load dinheiro %}
+{% load visual %}
 
 {% block titulo %}Cartões · Site Finanças{% endblock %}
+{% block titulo_topo %}<h1 class="topo-titulo">Cartões</h1>{% endblock %}
+{% block topo_direita %}{% if cartoes %}<span class="contador">{{ cartoes|length }} cart{{ cartoes|length|pluralize:"ão,ões" }}</span>{% endif %}{% endblock %}
 
 {% block conteudo %}
-  <h1>Cartões</h1>
-
   {% if cartoes %}
-    <ul class="cartoes">
-      {% for c in cartoes %}
-        <li class="cartao-item">
-          <div class="cartao-nome">
-            <strong>@{{ c.apelido }}</strong>
-            {% if c.padrao %}<span class="situacao situacao-aberta">padrão</span>{% endif %}
-          </div>
-          <p>{{ c.instituicao }}. Fecha dia {{ c.dia_fechamento }}, vence dia {{ c.dia_vencimento }}.</p>
-          {% if c.meta_centavos or c.limite_centavos %}
-            <p>
-              {% if c.meta_centavos %}Meta {{ c.meta_centavos|brl }}.{% endif %}
-              {% if c.limite_centavos %}Limite {{ c.limite_centavos|brl }}.{% endif %}
-            </p>
+    <p class="intro">Toque em um cartão para ver a fatura. O padrão recebe as compras digitadas sem @.</p>
+    {% for c in cartoes %}
+      <section class="bloco-cartao" aria-label="Cartão @{{ c.apelido }}">
+        {% url 'faturas:painel' as url_painel %}
+        {% with link=url_painel|add:"?cartao="|add:c.apelido %}
+          {% include "faturas/partes/cartao_visual.html" with c=c link=link %}
+        {% endwith %}
+        <div class="cv-acoes">
+          <a class="btn btn-tonal" href="{% url 'faturas:painel' %}?cartao={{ c.apelido }}">{% icone "fatura" %}Ver fatura</a>
+          <a class="btn btn-contorno" href="{% url 'faturas:editar_cartao' c.pk %}">{% icone "lapis" %}Editar</a>
+          {% if not c.padrao %}
+            <form method="post" action="{% url 'faturas:tornar_padrao' c.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="link-acao">Tornar padrão</button>
+            </form>
           {% endif %}
-          <div class="cartao-acoes">
-            <a href="{% url 'faturas:painel' %}?cartao={{ c.apelido }}">Ver fatura</a>
-            <a href="{% url 'faturas:editar_cartao' c.pk %}">Editar</a>
-            {% if not c.padrao %}
-              <form method="post" action="{% url 'faturas:tornar_padrao' c.pk %}">
-                {% csrf_token %}
-                <button type="submit" class="botao-link">Tornar padrão</button>
-              </form>
-            {% endif %}
-          </div>
-        </li>
-      {% endfor %}
-    </ul>
+        </div>
+      </section>
+    {% endfor %}
+    <a class="btn btn-cheio" href="{% url 'faturas:novo_cartao' %}">{% icone "mais" %}Cadastrar cartão</a>
   {% else %}
-    <p class="vazio-lista">Nenhum cartão cadastrado.</p>
+    <section class="vazio">
+      <span class="cat">{% icone "cartoes" %}</span>
+      <h2>Nenhum cartão ainda</h2>
+      <p>Cadastre o primeiro com os dias de fechamento e vencimento.</p>
+      <a class="btn btn-cheio" href="{% url 'faturas:novo_cartao' %}">{% icone "mais" %}Cadastrar cartão</a>
+    </section>
   {% endif %}
-
-  <a class="botao" href="{% url 'faturas:novo_cartao' %}">Cadastrar cartão</a>
 {% endblock %}
