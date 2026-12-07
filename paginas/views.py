@@ -1,5 +1,6 @@
 import logging
 
+from allauth.mfa.models import Authenticator
 from django.db import connection
 from django.http import JsonResponse
 from django.shortcuts import render
@@ -11,7 +12,13 @@ logger = logging.getLogger(__name__)
 
 @require_GET
 def inicio(request):
-    return render(request, "paginas/inicio.html")
+    tem_dois_fatores = (
+        request.user.is_authenticated
+        and Authenticator.objects.filter(
+            user=request.user, type__in=[Authenticator.Type.TOTP, Authenticator.Type.WEBAUTHN]
+        ).exists()
+    )
+    return render(request, "paginas/inicio.html", {"tem_dois_fatores": tem_dois_fatores})
 
 
 @never_cache

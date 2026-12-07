@@ -9,6 +9,19 @@ body {
   line-height: 1.5;
 }
 
+a { color: #0f766e; }
+
+.topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  background: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+.topo form { margin: 0; }
+.marca { font-weight: 700; text-decoration: none; }
+
 .conteudo {
   max-width: 40rem;
   margin: 0 auto;
@@ -18,3 +31,47 @@ body {
 h1 { color: #0f766e; margin-top: 0; }
 
 .aviso { color: #64748b; font-size: 0.9rem; }
+
+/* Mensagens e alertas */
+.mensagens { list-style: none; padding: 0; margin: 0 0 1rem; }
+.mensagem { padding: 0.75rem 1rem; border-radius: 0.5rem; background: #ecfeff; margin-bottom: 0.5rem; }
+.mensagem.error { background: #fef2f2; color: #991b1b; }
+.alerta { padding: 0.75rem 1rem; border-radius: 0.5rem; background: #fffbeb; border: 1px solid #fcd34d; margin: 1rem 0; }
+
+.menu { padding-left: 1.2rem; }
+.menu li { margin: 0.4rem 0; }
+
+/* Formulários das telas de conta */
+.cartao-conta {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+}
+.cartao-conta form p, .cartao-conta form div { margin-bottom: 0.9rem; }
+label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
+input[type="email"], input[type="password"], input[type="text"], input[type="number"], select {
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  font-size: 1rem; /* 16px evita o zoom automático do iPhone ao tocar no campo */
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  background: #ffffff;
+}
+.helptext, .cartao-conta ul.errorlist { font-size: 0.85rem; color: #64748b; }
+ul.errorlist { color: #b91c1c; padding-left: 1.2rem; }
+
+button, .botao, input[type="submit"] {
+  display: inline-block;
+  padding: 0.7rem 1.1rem;
+  font-size: 1rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #0f766e;
+  color: #ffffff;
+  text-decoration: none;
+  cursor: pointer;
+  margin: 0.25rem 0.25rem 0.25rem 0;
+}
+.botao.secundario, button[name="action_remove"] { background: #e2e8f0; color: #1f2937; }
+.botao-link { background: none; color: #0f766e; padding: 0.25rem; margin: 0; text-decoration: underline; }

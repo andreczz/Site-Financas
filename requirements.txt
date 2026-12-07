@@ -5,3 +5,4 @@ argon2-cffi==25.1.0
 whitenoise==6.12.0
 gunicorn==27.0.1
 python-dotenv==1.2.3
+django-allauth[socialaccount,mfa]==65.23.1

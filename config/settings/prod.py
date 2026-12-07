@@ -3,7 +3,7 @@
 import os
 
 from .base import *  # noqa: F401,F403
-from .base import ALLOWED_HOSTS, ImproperlyConfigured
+from .base import ALLOWED_HOSTS, ImproperlyConfigured, variavel_obrigatoria
 
 DEBUG = False
 
@@ -25,6 +25,22 @@ SILENCED_SYSTEM_CHECKS = ["security.W021"]
 # Só ative se a hospedagem SEMPRE definir esse header; senão, alguém poderia forjá-lo.
 if os.environ.get("DJANGO_ATRAS_DE_PROXY_HTTPS") == "1":
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# E-mail de verdade (confirmação de cadastro, recuperação de senha). Sempre com TLS.
+MAILERS = {
+    "default": {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": variavel_obrigatoria("DJANGO_EMAIL_HOST"),
+            "port": int(os.environ.get("DJANGO_EMAIL_PORT", "587")),
+            "username": variavel_obrigatoria("DJANGO_EMAIL_USUARIO"),
+            "password": variavel_obrigatoria("DJANGO_EMAIL_SENHA"),
+            "use_tls": True,
+            "timeout": 10,
+        },
+    }
+}
+ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https"  # links nos e-mails sempre com https
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

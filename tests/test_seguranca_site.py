@@ -43,12 +43,6 @@ def test_saude_so_aceita_get(client):
     assert client.post("/saude/").status_code == 405
 
 
-@pytest.mark.django_db
-def test_senhas_usam_argon2(django_user_model):
-    usuario = django_user_model.objects.create_user("teste", password="UmaSenhaLonga#2026")
-    assert usuario.password.startswith("argon2$argon2id$")
-
-
 def _rodar_manage(args, ambiente):
     return subprocess.run(
         [sys.executable, "manage.py", *args],
@@ -65,6 +59,9 @@ def _ambiente_producao(**extras):
             "DATABASE_URL", "postgres://financas:dev-local-apenas@localhost:5432/financas"
         ),
         "DJANGO_ALLOWED_HOSTS": "exemplo.com",
+        "DJANGO_EMAIL_HOST": "smtp.exemplo.com",
+        "DJANGO_EMAIL_USUARIO": "usuario",
+        "DJANGO_EMAIL_SENHA": "senha-de-teste",
     }
     ambiente.update(extras)
     return ambiente

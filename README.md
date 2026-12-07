@@ -8,8 +8,8 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 |---|---|
 | 1. Núcleo de regras | ✅ Concluída |
 | 2. Base do site (Django + PostgreSQL, segurança) | ✅ Concluída |
-| 3. Contas: e-mail e senha, Google, 2FA e passkeys | Próxima |
-| 4. Cartões (com apelido) e lançamentos | — |
+| 3. Contas: e-mail e senha, Google, 2FA e passkeys | ✅ Concluída (Google e Apple aguardam credenciais) |
+| 4. Cartões (com apelido) e lançamentos | Próxima |
 | 5. Tela de registro rápido e resumo da fatura | — |
 | 6. Metas e alertas, correções e estornos | — |
 | 7. Publicação gratuita para testes | — |
@@ -31,6 +31,8 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 | `config/settings/base.py` | Configurações comuns, incluindo headers de segurança e CSP |
 | `config/settings/dev.py` | Desenvolvimento local (lê o arquivo `.env`) |
 | `config/settings/prod.py` | Produção: HTTPS obrigatório, cookies seguros, HSTS |
+| `contas/` | Modelo de usuário (login pelo e-mail) |
+| `templates/allauth/`, `templates/account/` | Ajustes visuais e de tradução das telas de conta |
 | `paginas/` | Página inicial e `/saude/` (verificação usada pela hospedagem) |
 | `tests/` | Testes automáticos |
 | `.env.example` | Modelo das variáveis de ambiente. O `.env` real nunca vai para o GitHub |
@@ -46,6 +48,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env                      # depois preencha DJANGO_SECRET_KEY
 python3 manage.py migrate
+python3 manage.py createcachetable           # tabela usada pelo limite de tentativas
 python3 -m pytest                         # roda os testes
 python3 manage.py runserver               # abre em http://localhost:8000
 ```
