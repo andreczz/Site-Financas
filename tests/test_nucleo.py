@@ -101,6 +101,28 @@ def test_linha_com_erro_nao_impede_as_outras():
     assert len(r.compras) == 2 and len(r.erros) == 1
 
 
+def test_exemplos_reais_do_usuario():
+    r = interpretar("40 uber\nuber 40\nFarmacia 200\nR$ 30 mercado\nbebida 200", HOJE)
+    assert r.erros == []
+    assert [(c.valor_centavos, str(c.categoria)) for c in r.compras] == [
+        (4000, "Transporte — Uber e 99"),
+        (4000, "Transporte — Uber e 99"),
+        (20000, "Saúde"),
+        (3000, "Alimentação — Supermercado"),
+        (20000, "Entretenimento e lazer"),
+    ]
+
+
+def test_duplicidade_na_mesma_mensagem_e_sinalizada():
+    r = interpretar("40 uber\nUber 40\nifood 30", HOJE)
+    assert r.grupos_duplicados() == [[0, 1]]
+
+
+def test_compras_diferentes_nao_sao_duplicadas():
+    r = interpretar("uber 15\nuber 16\nuber 15 ontem\nuber 15 @xp", HOJE)
+    assert r.grupos_duplicados() == []
+
+
 # ---------- Categorias ----------
 
 def test_categorias_mais_especificas_vencem():

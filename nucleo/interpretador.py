@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from .categorias import Categoria, categorizar
+from .categorias import Categoria, categorizar, normalizar
 from .dinheiro import ValorInvalido, texto_para_centavos
 
 FUSO_BRASILIA = ZoneInfo("America/Sao_Paulo")
@@ -60,6 +60,23 @@ class ErroInterpretacao:
 class ResultadoInterpretacao:
     compras: list[CompraInterpretada] = field(default_factory=list)
     erros: list[ErroInterpretacao] = field(default_factory=list)
+
+    def grupos_duplicados(self) -> list[list[int]]:
+        """Compras repetidas DENTRO desta mensagem (mesma descrição, valor, data,
+        parcelas e cartão). Retorna as posições de cada grupo, para o site pedir
+        confirmação antes de registrar.
+
+        Regra combinada: compras iguais enviadas em mensagens diferentes
+        (ex.: 'uber 15' às 14h30 e de novo às 14h45) são compras distintas e
+        não passam por aqui."""
+        grupos: dict[tuple, list[int]] = {}
+        for i, c in enumerate(self.compras):
+            chave = (
+                normalizar(c.descricao), c.valor_centavos, c.data_compra,
+                c.parcelas, c.apelido_cartao,
+            )
+            grupos.setdefault(chave, []).append(i)
+        return [posicoes for posicoes in grupos.values() if len(posicoes) > 1]
 
 
 def hoje_brasilia() -> date:

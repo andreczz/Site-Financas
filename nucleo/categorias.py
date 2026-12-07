@@ -74,6 +74,7 @@ _registrar(
 _registrar(
     Categoria("Entretenimento e lazer"),
     "cinema", "show", "ingresso", "teatro", "parque", "museu", "balada",
+    "bebida", "bebidas", "cerveja", "chopp", "chope", "drink", "drinks", "vinho",
 )
 _registrar(
     Categoria("Saúde"),

@@ -14,6 +14,15 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 | 6. Metas e alertas, correções e estornos | — |
 | 7. Publicação gratuita para testes | — |
 
+## Decisões combinadas
+
+| Assunto | Decisão | Onde entra |
+|---|---|---|
+| Compra no dia do fechamento | Pergunta no cadastro de cada cartão ("fatura atual ou seguinte?"); padrão: seguinte | Etapa 4 |
+| Data da compra sem data informada | Data e hora do registro, no fuso configurado no celular (sem usar localização) | Etapas 4 e 5 |
+| Duplicidade | Pedir confirmação só para compras repetidas na mesma mensagem; mensagens separadas são compras distintas | Núcleo ✅ / tela na etapa 5 |
+| Bebidas | Categoria "Entretenimento e lazer" (junto com ingressos, shows etc.) | Núcleo ✅ |
+
 ## Organização
 
 | Pasta / arquivo | O que é |
