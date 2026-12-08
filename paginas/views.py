@@ -1,4 +1,5 @@
 import logging
+import os
 from datetime import date
 from zoneinfo import ZoneInfo
 
@@ -95,4 +96,6 @@ def saude(request):
     except Exception:
         logger.exception("Falha ao consultar o banco no teste de saúde")
         return JsonResponse({"status": "indisponivel"}, status=503)
-    return JsonResponse({"status": "ok"})
+    # Versão do código no ar (o Render informa o commit). Ajuda a conferir se uma publicação entrou.
+    versao = os.environ.get("RENDER_GIT_COMMIT", "")[:7] or "local"
+    return JsonResponse({"status": "ok", "versao": versao})

@@ -35,7 +35,7 @@ def test_headers_de_seguranca(client):
 def test_saude_ok(client):
     resposta = client.get("/saude/")
     assert resposta.status_code == 200
-    assert resposta.json() == {"status": "ok"}
+    assert resposta.json() == {"status": "ok", "versao": "local"}
     assert "no-cache" in resposta.headers["Cache-Control"]
 
 
