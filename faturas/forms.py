@@ -77,8 +77,8 @@ class SemDoisPontos:
 _ERROS_DIA = {
     "required": "Informe o dia.",
     "invalid": "Digite só números.",
-    "min_value": "Dia de 1 a 31.",
-    "max_value": "Dia de 1 a 31.",
+    "min_value": "Selecione um dia entre 01 e 31.",
+    "max_value": "Selecione um dia entre 01 e 31.",
 }
 
 

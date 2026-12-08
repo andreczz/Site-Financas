@@ -6,7 +6,7 @@ from django import forms
 
 REQUISITOS_SENHA = (
     "Pelo menos 10 caracteres e um símbolo, como ! @ # $ %. "
-    "Não pode ter só números, ser parecida com o seu e-mail nem ser uma senha muito usada."
+    "Não pode ter só números nem ser parecida com o seu e-mail."
 )
 
 

@@ -87,7 +87,6 @@
       { texto: "Pelo menos um símbolo, como ! @ # $ %", ver: function (s) { return SIMBOLO.test(s) ? "ok" : "falta"; } },
       { texto: "Não pode ter só números", ver: function (s) { return !s ? "falta" : /^\d+$/.test(s) ? "erro" : "ok"; } },
       { texto: "Não pode ser parecida com o seu e-mail", ver: function (s) { return !s ? "falta" : parecida(s, emailDe()) ? "erro" : "ok"; } },
-      { texto: "Não pode ser uma senha muito usada (conferido ao enviar)", ver: function () { return "neutro"; } },
     ];
     if (repetir) {
       regras.push({ texto: "As duas senhas iguais", ver: function (s) {

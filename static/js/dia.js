@@ -12,7 +12,7 @@
     if (n >= 1 && n <= limite) return "";
     return input.getAttribute("data-tipo-numero") === "dias"
       ? "Use um número de 1 a " + limite + "."
-      : "Dia de 1 a " + limite + ".";
+      : "Selecione um dia entre 01 e " + limite + ".";
   }
 
   function mostrarErro(input, texto) {
@@ -66,7 +66,7 @@
     }
     var nota = document.createElement("p");
     nota.className = "nota-dias";
-    nota.textContent = "Dias 29, 30 e 31: nos meses mais curtos, vale o último dia do mês.";
+    nota.textContent = "Escolheu 29, 30 ou 31? Nos meses que não têm esse dia, como fevereiro, o app usa o último dia do mês.";
     painel.appendChild(grade);
     painel.appendChild(nota);
 

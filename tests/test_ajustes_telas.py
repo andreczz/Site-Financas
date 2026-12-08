@@ -74,9 +74,9 @@ def test_prazo_do_codigo_conta_desde_o_envio(client):
 
 
 @pytest.mark.parametrize("campo, valor, erro", [
-    ("dia_vencimento", "82", "Dia de 1 a 31."),
-    ("dia_vencimento", "0", "Dia de 1 a 31."),
-    ("dia_fechamento", "32", "Dia de 1 a 31."),
+    ("dia_vencimento", "82", "Selecione um dia entre 01 e 31."),
+    ("dia_vencimento", "0", "Selecione um dia entre 01 e 31."),
+    ("dia_fechamento", "32", "Selecione um dia entre 01 e 31."),
     ("dia_vencimento", "ab", "Digite só números."),
 ])
 def test_dias_impossiveis_tem_mensagem_clara(django_user_model, campo, valor, erro):
