@@ -780,3 +780,4 @@ button.abrir-calendario[aria-expanded="true"] { background: var(--cedula-tom); }
 .selo.verificado { background: var(--cedula-tom); color: var(--cedula-escura); }
 .selo.principal { background: #E3ECF7; color: #1F4E86; }
 .selo.pendente { background: var(--grifo-tom); color: var(--grifo-texto); }
+.email-unico { padding: 14px; border-radius: 12px; background: var(--papel); margin-bottom: 14px; }

@@ -40,14 +40,23 @@ def test_lista_de_chaves_mostra_a_chave(client, com_chave):
     assert "iPhone" in client.get("/contas/2fa/webauthn/").content.decode()
 
 
-def test_email_unico_nao_mostra_tornar_principal(client, ana):
+def test_email_unico_so_mostra_endereco_e_selos(client, ana):
     client.force_login(ana)
     html = client.get("/contas/email/").content.decode()
-    assert "Tornar principal" not in html
+    for botao in ("Tornar principal", "Reenviar verificação", "Remover", 'type="radio"'):
+        assert botao not in html
     assert 'class="selo verificado"' in html and 'class="selo principal"' in html
 
 
 def test_com_dois_emails_mostra_tornar_principal(client, ana):
     EmailAddress.objects.create(user=ana, email="outro@exemplo.com", verified=True, primary=False)
     client.force_login(ana)
-    assert "Tornar principal" in client.get("/contas/email/").content.decode()
+    html = client.get("/contas/email/").content.decode()
+    assert "Tornar principal" in html and "Remover" in html
+    assert "Reenviar verificação" not in html  # os dois já estão verificados
+
+
+def test_email_unico_nao_verificado_pode_reenviar(client, ana):
+    EmailAddress.objects.filter(user=ana).update(verified=False)
+    client.force_login(ana)
+    assert "Reenviar verificação" in client.get("/contas/email/").content.decode()

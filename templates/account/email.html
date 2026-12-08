@@ -1,6 +1,6 @@
 {% extends "account/base_manage_email.html" %}
-{% load static allauth i18n %}
-{% comment %}Cópia do allauth 65.23.1: selos na linha de baixo e "Tornar principal" só quando há mais de um e-mail.{% endcomment %}
+{% load static allauth i18n codigo %}
+{% comment %}Cópia do allauth 65.23.1: selos na linha de baixo e com um e-mail só, mostra o endereço e os selos, sem botões.{% endcomment %}
 {% block head_title %}
     {% trans "Email Addresses" %}
 {% endblock head_title %}
@@ -8,7 +8,25 @@
     {% element h1 %}
         {% trans "Email Addresses" %}
     {% endelement %}
-    {% if emailaddresses %}
+    {% if emailaddresses|length == 1 %}
+        {% with emailaddress=emailaddresses.0 %}
+            <p>Este é o e-mail da sua conta:</p>
+            <div class="email-unico">
+                <span class="email-endereco">{{ emailaddress.email }}</span>
+                <span class="selos">
+                    {% if emailaddress.verified %}<span class="selo verificado">Verificado</span>{% else %}<span class="selo pendente">Não verificado</span>{% endif %}
+                    {% if emailaddress.primary %}<span class="selo principal">Principal</span>{% endif %}
+                </span>
+            </div>
+            {% if not emailaddress.verified %}
+                <form method="post" action="{% url 'account_email' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="email" value="{{ emailaddress.email }}">
+                    <button type="submit" name="action_send" class="btn-contorno">Reenviar verificação</button>
+                </form>
+            {% endif %}
+        {% endwith %}
+    {% elif emailaddresses %}
         {% element p %}
             {% trans 'The following email addresses are associated with your account:' %}
         {% endelement %}
@@ -31,14 +49,14 @@
                 {% endfor %}
             {% endslot %}
             {% slot actions %}
-                {% if emailaddresses|length > 1 %}
-                    {% element button type="submit" name="action_primary" %}
-                        {% trans 'Make Primary' %}
+                {% element button type="submit" name="action_primary" %}
+                    {% trans 'Make Primary' %}
+                {% endelement %}
+                {% if emailaddresses|tem_nao_verificado %}
+                    {% element button tags="secondary" type="submit" name="action_send" %}
+                        {% trans 'Re-send Verification' %}
                     {% endelement %}
                 {% endif %}
-                {% element button tags="secondary" type="submit" name="action_send" %}
-                    {% trans 'Re-send Verification' %}
-                {% endelement %}
                 {% element button tags="danger,delete" type="submit" name="action_remove" %}
                     {% trans 'Remove' %}
                 {% endelement %}

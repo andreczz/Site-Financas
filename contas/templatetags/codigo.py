@@ -25,3 +25,9 @@ def minutos(segundos):
     """905 -> '15:05'."""
     segundos = int(segundos or 0)
     return f"{segundos // 60}:{segundos % 60:02d}"
+
+
+@register.filter
+def tem_nao_verificado(emails):
+    """Algum dos e-mails da conta ainda não foi verificado?"""
+    return any(not e.verified for e in emails)
