@@ -15,8 +15,8 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 | 5b. Personalizar cartão: banco, cor, textura, troca de datas, fechamento "X dias antes do vencimento" | ✅ Concluída |
 | 5c. Início com resumos (gadgets, fase A) | ✅ Concluída |
 | 6. Metas e alertas, correções e estornos | ✅ Concluída |
-| 7. Publicação gratuita para testes (Render + Neon + Brevo) | 🟡 Código pronto; falta criar as contas e publicar |
-| 8. Gadgets fase B (modo de edição) | — |
+| 7. Publicação gratuita para testes (Render + Neon + Brevo) | ✅ Concluída: no ar em site-financas-kned.onrender.com |
+| 8. Gadgets fase B (modo de edição) | Próxima |
 
 ## Decisões combinadas
 
@@ -72,5 +72,7 @@ Nenhuma senha ou chave fica no GitHub. Elas são coladas direto no painel do Ren
    - `DJANGO_EMAIL_REMETENTE`: `Site Finanças <e-mail confirmado no Brevo>`;
    - `DJANGO_CONTATO_PRIVACIDADE`: e-mail para pedidos sobre dados pessoais.
 4. A cada envio para o GitHub (ramo `main`), o Render publica de novo sozinho (`build.sh`: instala, prepara os arquivos e atualiza o banco).
+
+Para conferir qual versão está no ar, abra `/saude/`: o campo `versao` mostra o commit publicado.
 
 Limites do plano gratuito: o site dorme depois de 15 minutos sem acesso e leva cerca de 1 minuto para acordar; o banco tem 1 GB; o Brevo envia até 300 e-mails por dia.
