@@ -1,14 +1,18 @@
 {# Um campo de formulário. Variáveis: campo, antes ("@", "dia" ou "R$", opcional). #}
+{% load visual %}
 <div class="campo{% if campo.errors %} com-erro{% endif %}">
   {{ campo.label_tag }}
   {% if antes %}
     <div class="entrada {% if antes == '@' %}com-arroba{% elif antes == 'dia' %}com-dia{% else %}com-reais{% endif %}">
       <span class="entrada-antes{% if antes == '@' %} arroba{% endif %}" aria-hidden="true">{{ antes }}</span>
       {{ campo }}
+      {% if calendario %}<button type="button" class="abrir-calendario" aria-label="Escolher o dia no calendário" aria-expanded="false" aria-controls="{{ campo.auto_id }}_calendario">{% icone "calendario" %}</button>{% endif %}
     </div>
+    {% if calendario %}<div class="calendario-dias" id="{{ campo.auto_id }}_calendario" role="dialog" aria-label="Dia de {{ campo.label|lower }}" hidden></div>{% endif %}
   {% else %}
     {{ campo }}
   {% endif %}
   {% if campo.help_text %}<p class="dica" id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</p>{% endif %}
+  <p class="erro-campo erro-ao-vivo" hidden></p>
   {% for erro in campo.errors %}<p class="erro-campo">{{ erro }}</p>{% endfor %}
 </div>

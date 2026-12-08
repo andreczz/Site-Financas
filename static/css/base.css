@@ -566,7 +566,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 
 /* Botão de informação (i): abre uma explicação curta logo abaixo */
 .com-info { float: left; margin: 0 6px 6px 0; line-height: 20px; }
-.info { display: contents; }
+details.info { display: contents; }
 .info > summary {
   float: left; list-style: none; cursor: pointer; display: grid; place-items: center;
   width: 32px; height: 32px; margin: -6px 0; border-radius: 50%; color: var(--cedula);
@@ -671,3 +671,98 @@ a.linha-link { display: flex; align-items: center; gap: 12px; width: 100%; color
 /* ---------- Excluir conta ---------- */
 .link-perigo { text-align: center; margin: 1.25rem 0 .75rem; font-size: 0.9375rem; }
 .link-perigo a { color: var(--erro); }
+
+/* ---------- Senha: mostrar/ocultar, Caps Lock e requisitos ---------- */
+.entrada-senha { position: relative; display: block; }
+.entrada-senha input { padding-right: 52px; }
+/* O indicador de Caps Lock do Safari ficava deformado dentro do campo; o app mostra o próprio aviso. */
+input::-webkit-caps-lock-indicator { display: none; content: none; }
+input::-webkit-credentials-auto-fill-button { margin-right: 40px; }
+.mostrar-senha {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; display: grid; place-items: center;
+  border: 0; background: none; color: var(--suave); border-radius: 10px; cursor: pointer;
+}
+.mostrar-senha:hover { color: var(--tinta); }
+.mostrar-senha:focus-visible { outline: 2px solid var(--cedula); outline-offset: -2px; }
+.mostrar-senha .ic { width: 22px; height: 22px; }
+.aviso-caps { color: var(--grifo-texto); font-size: 0.8125rem; font-weight: 600; margin: 6px 0 0; }
+.cartao-conta form p .aviso-caps { margin-bottom: 0; }
+
+.requisitos { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; font-size: 0.875rem; }
+.requisito { display: flex; align-items: flex-start; gap: 8px; color: var(--suave); line-height: 1.35; }
+.requisito .marca {
+  flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 0.75rem; font-weight: 700; line-height: 1;
+  box-shadow: inset 0 0 0 1.5px var(--linha);
+}
+.requisito.ok { color: var(--cedula); }
+.requisito.ok .marca { background: var(--cedula); box-shadow: none; color: #fff; }
+.requisito.ok .marca::before { content: "✓"; }
+.requisito.erro { color: var(--erro); }
+.requisito.erro .marca { background: var(--erro); box-shadow: none; color: #fff; }
+.requisito.erro .marca::before { content: "✕"; }
+.requisito.neutro { color: var(--apagado); }
+.requisito.neutro .marca { box-shadow: inset 0 0 0 1.5px var(--linha); background: var(--linha-leve); }
+
+/* ---------- Código de confirmação ---------- */
+.prazo-codigo { font-size: 0.9375rem; color: var(--suave); }
+.prazo-codigo strong { color: var(--tinta); font-variant-numeric: tabular-nums; }
+.prazo-codigo.acabando strong { color: var(--ambar); }
+.prazo-codigo.expirado { color: var(--erro); font-weight: 600; }
+
+/* ---------- Avisos do topo: fechar e sumir ---------- */
+.mensagem > span { flex: 1; }
+.fechar-mensagem {
+  flex: none; width: 32px; height: 32px; margin: -6px -6px -6px 0;
+  display: grid; place-items: center; border: 0; background: none; color: inherit;
+  border-radius: 8px; cursor: pointer; opacity: .7;
+}
+.fechar-mensagem:hover { opacity: 1; }
+.fechar-mensagem .ic { width: 18px; height: 18px; color: inherit; }
+.mensagem.saindo { opacity: 0; transform: translateY(-6px); transition: opacity .25s ease, transform .25s ease; }
+@media (prefers-reduced-motion: reduce) { .mensagem.saindo { transition: none; } }
+
+/* ---------- Calendário de dias (cartão) ---------- */
+.entrada:has(.abrir-calendario) input { padding-right: 48px; }
+.abrir-calendario {
+  position: absolute; right: 2px; top: 2px; width: 44px; height: 44px;
+  display: grid; place-items: center; border: 0; background: none;
+  color: var(--cedula); border-radius: 10px; cursor: pointer;
+}
+.abrir-calendario[aria-expanded="true"] { background: var(--cedula-tom); }
+.abrir-calendario:focus-visible { outline: 2px solid var(--cedula); outline-offset: -2px; }
+.abrir-calendario .ic { width: 21px; height: 21px; }
+.campo:has(.calendario-dias) { position: relative; }
+.calendario-dias {
+  position: absolute; z-index: 20; left: 0; top: calc(100% + 6px); width: min(300px, calc(100vw - 48px));
+  background: var(--folha); border-radius: var(--raio); padding: 12px;
+  box-shadow: 0 0 0 1px var(--linha), 0 12px 28px rgba(23, 33, 43, .16);
+}
+.dupla > :last-child .calendario-dias, .dupla > :last-child.campo .calendario-dias { left: auto; right: 0; }
+.grade-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.grade-dias .dia {
+  aspect-ratio: 1; border: 0; border-radius: 9px; background: var(--papel);
+  font: inherit; font-size: 0.9375rem; font-weight: 600; color: var(--tinta); cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.grade-dias .dia:hover { background: var(--cedula-tom); }
+.grade-dias .dia:focus-visible { outline: 2px solid var(--cedula); outline-offset: 1px; }
+.grade-dias .dia.escolhido { background: var(--cedula); color: #fff; }
+.nota-dias { margin: 10px 2px 0; font-size: 0.75rem; color: var(--suave); line-height: 1.4; }
+
+/* Botões pequenos de ícone: sem o visual de botão principal. */
+button.mostrar-senha, button.fechar-mensagem, button.abrir-calendario, .grade-dias button.dia {
+  min-height: 0; padding: 0; gap: 0; box-shadow: none; font-weight: inherit;
+}
+button.mostrar-senha, button.fechar-mensagem, button.abrir-calendario { background: none; }
+button.mostrar-senha { color: var(--suave); }
+button.mostrar-senha:hover { background: none; color: var(--tinta); }
+button.fechar-mensagem, button.fechar-mensagem:hover { background: none; color: inherit; }
+button.abrir-calendario { color: var(--cedula); }
+button.abrir-calendario:hover { background: var(--cedula-tom); color: var(--cedula-escura); }
+button.abrir-calendario[aria-expanded="true"] { background: var(--cedula-tom); }
+.grade-dias button.dia { background: var(--papel); color: var(--tinta); font-weight: 600; border-radius: 9px; }
+.grade-dias button.dia:hover { background: var(--cedula-tom); color: var(--tinta); }
+.grade-dias button.dia.escolhido { background: var(--cedula); color: #fff; }
+.mostrar-senha .ic, .fechar-mensagem .ic { width: 20px; height: 20px; }

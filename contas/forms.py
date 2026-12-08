@@ -4,10 +4,19 @@ from allauth.account import forms as af
 from django import forms
 
 
+REQUISITOS_SENHA = (
+    "Pelo menos 10 caracteres e um símbolo, como ! @ # $ %. "
+    "Não pode ter só números, ser parecida com o seu e-mail nem ser uma senha muito usada."
+)
+
+
 class _SemDoisPontos:
     def __init__(self, *args, **kwargs):
         kwargs.setdefault("label_suffix", "")
         super().__init__(*args, **kwargs)
+        # Uma frase só (a lista com marcas, ao vivo, vem do static/js/senha.js).
+        if "password1" in self.fields:
+            self.fields["password1"].help_text = REQUISITOS_SENHA
 
 
 class EntrarForm(_SemDoisPontos, af.LoginForm):
@@ -74,3 +83,7 @@ class ExcluirContaForm(_SemDoisPontos, forms.Form):
         if not self.usuario.check_password(senha):
             raise forms.ValidationError("Senha incorreta.")
         return senha
+
+
+class ConfirmarCodigoForm(_SemDoisPontos, af.ConfirmEmailVerificationCodeForm):
+    pass

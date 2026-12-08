@@ -45,14 +45,21 @@
     var apelido = campo("apelido") ? campo("apelido").value.trim().toLowerCase().replace(/^@+/, "").replace(/\s+/g, "-").slice(0, 30) : "";
     texto("apelido", apelido || "apelido");
 
+    // Só mostra o número na prévia quando é um dia possível.
+    function numero(nome) {
+      var el = campo(nome);
+      var v = el.value.trim(), n = parseInt(v, 10), limite = parseInt(el.getAttribute("data-limite"), 10) || 31;
+      return /^\d+$/.test(v) && n >= 1 && n <= limite ? String(n) : "";
+    }
+
     var tipo = marcado("tipo_fechamento") || "dia";
     if (tipo === "antes") {
-      var n = campo("dias_antes_vencimento").value.trim();
+      var n = numero("dias_antes_vencimento");
       texto("fecha", (n || "–") + " dias antes");
     } else {
-      texto("fecha", "dia " + (campo("dia_fechamento").value.trim() || "–"));
+      texto("fecha", "dia " + (numero("dia_fechamento") || "–"));
     }
-    texto("vence", campo("dia_vencimento").value.trim() || "–");
+    texto("vence", numero("dia_vencimento") || "–");
 
     var corBanco = banco || "outro";
     var cor = marcado("cor") || corBanco;

@@ -55,6 +55,8 @@ ICONES = {
     "cal_vence": '<rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M12 13v3.2l2 1.3"/>',
     "inicial": '<path d="M5 7.5h14v11H5z"/><path d="M8 4.5h8M12 10.5v5M9.5 13l2.5 2.5 2.5-2.5"/>',
     "camadas": '<path d="m12 4 8.5 4.5L12 13 3.5 8.5z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5"/>',
+    "fechar": '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    "calendario": '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 13h.01M12 13h.01M16 13h.01M8 16.5h.01M12 16.5h.01"/>',
     "check": '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.7 5.2-5.5"/>',
     "seta_cima": '<path d="M12 19V5M6 11l6-6 6 6"/>',
     "seta_esq": '<path d="M15 5l-7 7 7 7"/>',

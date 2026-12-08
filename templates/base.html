@@ -15,7 +15,7 @@
   <meta name="apple-mobile-web-app-title" content="Finanças">
   {% block cabecalho_extra %}{% endblock %}
 </head>
-<body class="{% if user.is_authenticated %}com-menu{% endif %} {% block classe_pagina %}{% endblock %}">
+<body class="{% if user.is_authenticated %}com-menu{% endif %} {% block classe_pagina %}{% endblock %}"{% if user.is_authenticated %} data-email="{{ user.email }}"{% endif %}>
   <a class="pular" href="#conteudo">Pular para o conteúdo</a>
   <header class="topo">
     <a class="topo-marca" href="{% url 'inicio' %}" aria-label="Site Finanças, início">{% simbolo %}</a>
@@ -26,7 +26,7 @@
   <main class="conteudo" id="conteudo">
     {% if messages %}
       <ul class="mensagens" aria-live="polite">
-        {% for message in messages %}<li class="mensagem {{ message.tags }}">{% if message.level_tag == "success" %}{% icone "check" %}{% else %}{% icone "alerta" %}{% endif %}<span>{{ message }}</span></li>{% endfor %}
+        {% for message in messages %}<li class="mensagem {{ message.tags }}" data-nivel="{{ message.level_tag }}">{% if message.level_tag == "success" %}{% icone "check" %}{% else %}{% icone "alerta" %}{% endif %}<span>{{ message }}</span><button type="button" class="fechar-mensagem" aria-label="Fechar aviso">{% icone "fechar" %}</button></li>{% endfor %}
       </ul>
     {% endif %}
     {% block conteudo %}{% endblock %}
@@ -47,6 +47,8 @@
       </div>
     </nav>
   {% endif %}
+  <script src="{% static 'js/mensagens.js' %}" defer></script>
+  <script src="{% static 'js/senha.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

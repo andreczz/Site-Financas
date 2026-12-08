@@ -106,13 +106,11 @@ CACHES = {
 # Argon2id: algoritmo recomendado atualmente para guardar senhas.
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.Argon2PasswordHasher"]
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {
-        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
-        "OPTIONS": {"min_length": 10},
-    },
-    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
-    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {"NAME": "contas.validadores.TamanhoMinimoValidator", "OPTIONS": {"min_length": 10}},
+    {"NAME": "contas.validadores.SimboloValidator"},
+    {"NAME": "contas.validadores.SoNumerosValidator"},
+    {"NAME": "contas.validadores.ParecidaComEmailValidator"},
+    {"NAME": "contas.validadores.SenhaComumValidator"},
 ]
 
 # ---------- Contas (django-allauth) ----------
@@ -139,8 +137,11 @@ ACCOUNT_FORMS = {
     "reset_password": "contas.forms.RedefinirSenhaForm",
     "reset_password_from_key": "contas.forms.NovaSenhaForm",
     "add_email": "contas.forms.AdicionarEmailForm",
+    "confirm_email_verification_code": "contas.forms.ConfirmarCodigoForm",
 }
 ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
+ACCOUNT_EMAIL_VERIFICATION_BY_CODE_TIMEOUT = 15 * 60  # mostrado na tela como contagem regressiva
+ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_RESEND = True  # até 2 novos envios do código
 # Não revela se um e-mail já tem conta (evita descobrir quem usa o site).
 ACCOUNT_PREVENT_ENUMERATION = True
 # Avisa por e-mail quando a senha ou o e-mail da conta mudam.

@@ -1,0 +1,100 @@
+{% extends "account/base_entrance.html" %}
+{% load i18n static %}
+{% load allauth account codigo %}
+{% comment %}Cópia do allauth 65.23.1: texto do prazo trocado por uma contagem regressiva (static/js/codigo.js).{% endcomment %}
+{% block content %}
+    {% setvar title_ %}
+        {% block title %}{% endblock %}
+    {% endsetvar %}
+    {% setvar action_url %}
+        {% block action_url %}{% endblock %}
+    {% endsetvar %}
+    {% setvar extra_tags %}
+        {% block extra_tags %}{% endblock %}
+    {% endsetvar %}
+    {% setvar form_tags %}
+        entrance,{{ extra_tags }}
+    {% endsetvar %}
+    {% setvar submit_button_tags %}
+        confirm,{{ extra_tags }}
+    {% endsetvar %}
+    {% setvar recipient %}
+        {% block recipient %}{% endblock %}
+    {% endsetvar %}
+    {% element h1 %}
+        {{ title_ }}
+    {% endelement %}
+    {% segundos_para_expirar as falta %}
+    {% element p %}
+        Enviamos um código para {{ recipient }}. Se não aparecer, confira a pasta de spam.
+    {% endelement %}
+    {% if falta is None %}
+        <p class="prazo-codigo">O código vale por alguns minutos.</p>
+    {% elif falta > 0 %}
+        <p class="prazo-codigo" data-segundos="{{ falta }}">O código vale por mais <strong>{{ falta|minutos }}</strong>.</p>
+    {% else %}
+        <p class="prazo-codigo expirado">Este código expirou. Peça um novo código abaixo ou entre de novo com seu e-mail e senha.</p>
+    {% endif %}
+    {% element form form=verify_form method="post" action=action_url tags=form_tags %}
+        {% slot body %}
+            {% csrf_token %}
+            {% element fields form=verify_form unlabeled=True %}
+            {% endelement %}
+            {{ redirect_field }}
+        {% endslot %}
+        {% slot actions %}
+            {% element button_group %}
+                {% element button type="submit" tags=submit_button_tags %}
+                    {% translate "Confirm" %}
+                {% endelement %}
+                {% if can_resend %}
+                    <button type="submit" form="resend" class="btn-contorno">Enviar um novo código</button>
+                {% endif %}
+                {% if cancel_url %}
+                    <a class="btn btn-texto btn-cheio" href="{{ cancel_url }}">Cancelar</a>
+                {% else %}
+                    <button type="submit" form="logout-from-stage" class="btn-texto">Cancelar</button>
+                {% endif %}
+            {% endelement %}
+        {% endslot %}
+    {% endelement %}
+    <form id="resend" method="post" action="{{ action_url }}">
+        <input type="hidden" name="action" value="resend">
+        {{ redirect_field }}
+        {% csrf_token %}
+    </form>
+    {% if not cancel_url %}
+        <form id="logout-from-stage"
+              method="post"
+              action="{% url 'account_logout' %}">
+            <input type="hidden" name="next" value="{% url 'account_login' %}">
+            {% csrf_token %}
+        </form>
+    {% endif %}
+    {% setvar summary_ %}
+        {% block change_title %}{% endblock %}
+    {% endsetvar %}
+    {% if can_change %}
+        {% element details open=change_form.errors %}
+            {% slot summary %}
+                {{ summary_ }}
+            {% endslot %}
+            {% slot body %}
+                {% element form form=change_form method="post" action=action_url %}
+                    {% slot body %}
+                        {% csrf_token %}
+                        {% element fields form=change_form unlabeled=True %}
+                        {% endelement %}
+                        {{ redirect_field }}
+                    {% endslot %}
+                    {% slot actions %}
+                        {% element button name="action" value="change" type="submit" %}
+                            Change
+                        {% endelement %}
+                    {% endslot %}
+                {% endelement %}
+            {% endslot %}
+        {% endelement %}
+    {% endif %}
+{% endblock content %}
+{% block extra_body %}<script src="{% static 'js/codigo.js' %}" defer></script>{% endblock %}

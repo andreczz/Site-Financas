@@ -74,6 +74,22 @@ class SemDoisPontos:
         super().__init__(*args, **kwargs)
 
 
+_ERROS_DIA = {
+    "required": "Informe o dia.",
+    "invalid": "Digite só números.",
+    "min_value": "Dia de 1 a 31.",
+    "max_value": "Dia de 1 a 31.",
+}
+
+
+def _attrs_dia(maximo, tipo="dia"):
+    """Campo curto de números: no máximo 2 dígitos, teclado numérico no celular."""
+    return {
+        "inputmode": "numeric", "pattern": "[0-9]*", "maxlength": "2",
+        "autocomplete": "off", "data-limite": str(maximo), "data-tipo-numero": tipo,
+    }
+
+
 class _CamposDoCartao(SemDoisPontos, forms.Form):
     """Campos comuns ao cadastro e à personalização do cartão."""
 
@@ -95,15 +111,20 @@ class _CamposDoCartao(SemDoisPontos, forms.Form):
     )
     dia_fechamento = forms.IntegerField(
         label="Fechamento", min_value=1, max_value=31, required=False,
-        widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
+        widget=forms.TextInput(attrs=_attrs_dia(31)), error_messages=_ERROS_DIA,
     )
     dias_antes_vencimento = forms.IntegerField(
         label="Dias antes", min_value=1, max_value=MAX_DIAS_ANTES, required=False,
-        widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
+        widget=forms.TextInput(attrs=_attrs_dia(MAX_DIAS_ANTES, "dias")),
+        error_messages={
+            "invalid": "Digite só números.",
+            "min_value": f"Use um número de 1 a {MAX_DIAS_ANTES}.",
+            "max_value": f"Use um número de 1 a {MAX_DIAS_ANTES}.",
+        },
     )
     dia_vencimento = forms.IntegerField(
         label="Vencimento", min_value=1, max_value=31,
-        widget=forms.NumberInput(attrs={"inputmode": "numeric"}),
+        widget=forms.TextInput(attrs=_attrs_dia(31)), error_messages=_ERROS_DIA,
     )
     compras_no_dia_do_fechamento = forms.ChoiceField(
         label="Compras feitas no dia do fechamento",
