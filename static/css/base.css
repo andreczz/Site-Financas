@@ -766,3 +766,17 @@ button.abrir-calendario[aria-expanded="true"] { background: var(--cedula-tom); }
 .grade-dias button.dia:hover { background: var(--cedula-tom); color: var(--tinta); }
 .grade-dias button.dia.escolhido { background: var(--cedula); color: #fff; }
 .mostrar-senha .ic, .fechar-mensagem .ic { width: 20px; height: 20px; }
+
+/* Telas de conta: botões de ação (tipo "button") com a mesma largura dos demais. */
+.cartao-conta button[type="button"]:not(.mostrar-senha) { width: 100%; margin-top: 4px; }
+
+/* E-mails da conta: endereço em cima, selos embaixo. */
+.email-endereco { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.selos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.selo {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 700;
+}
+.selo.verificado { background: var(--cedula-tom); color: var(--cedula-escura); }
+.selo.principal { background: #E3ECF7; color: #1F4E86; }
+.selo.pendente { background: var(--grifo-tom); color: var(--grifo-texto); }
