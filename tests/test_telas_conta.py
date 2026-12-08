@@ -138,3 +138,12 @@ def test_telas_de_conta_tem_voltar(client, com_chave, url, destino):
 
 def test_telas_de_entrada_voltam_para_o_inicio(client):
     assert '<a class="link-acao" href="/">Voltar</a>' in client.get("/contas/login/").content.decode()
+
+
+def test_paginas_nao_ficam_guardadas_no_navegador(client, ana):
+    for url in ("/", "/contas/login/"):
+        assert "no-store" in client.get(url)["Cache-Control"]
+    client.force_login(ana)
+    for url in ("/", "/conta/", "/contas/email/", "/fatura/"):
+        cabecalho = client.get(url)["Cache-Control"]
+        assert "no-store" in cabecalho and "private" in cabecalho, url
