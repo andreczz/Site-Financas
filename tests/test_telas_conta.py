@@ -61,3 +61,80 @@ def test_email_unico_nao_verificado_pode_reenviar(client, ana):
     EmailAddress.objects.filter(user=ana).update(verified=False)
     client.force_login(ana)
     assert "Reenviar verificação" in client.get("/contas/email/").content.decode()
+
+
+# ---------- Códigos de recuperação: senha toda vez ----------
+
+def _confirmar_senha(client, proximo):
+    return client.post(f"/contas/reauthenticate/?next={proximo}", {"password": "senha-forte-123", "next": proximo})
+
+
+def test_codigos_pedem_senha_toda_vez(client, com_chave):
+    client.force_login(com_chave)
+    url = "/contas/2fa/recovery-codes/"
+    primeira = client.get(url)
+    assert primeira.status_code == 302 and "/contas/reauthenticate/" in primeira["Location"]
+
+    _confirmar_senha(client, url)
+    vendo = client.get(url)
+    assert vendo.status_code == 200 and "Cada código entra uma vez" in vendo.content.decode()
+
+    de_novo = client.get(url)  # recarregar ou voltar depois: pede a senha outra vez
+    assert de_novo.status_code == 302 and "/contas/reauthenticate/" in de_novo["Location"]
+
+
+def test_confirmacao_antiga_nao_libera_os_codigos(client, com_chave, monkeypatch):
+    import time as relogio
+    client.force_login(com_chave)
+    _confirmar_senha(client, "/conta/")
+    agora = relogio.time()
+    monkeypatch.setattr("contas.codigos.time.time", lambda: agora + 300)
+    resposta = client.get("/contas/2fa/recovery-codes/")
+    assert resposta.status_code == 302
+
+
+# ---------- Outras telas ----------
+
+def test_confirmar_acesso_com_texto_claro_e_opcoes_separadas(client, com_chave):
+    client.force_login(com_chave)
+    html = client.get("/contas/reauthenticate/").content.decode()
+    assert "Digite sua senha novamente." in html and "reautentique" not in html
+    assert 'class="grupo-botoes"' in html and 'class="btn btn-cheio btn-contorno"' in html
+    assert "Senha:" not in html
+
+
+def test_chave_do_autenticador_fica_escondida(client, ana):
+    client.force_login(ana)
+    _confirmar_senha(client, "/conta/")
+    html = client.get("/contas/2fa/totp/activate/").content.decode()
+    assert '<details class="chave-totp">' in html
+    assert 'alt="QR code para o app autenticador"' in html
+    assert "Código do autenticador:" not in html
+
+
+def test_sessoes_mostram_aparelho_sem_ip(client, ana):
+    client.defaults["HTTP_USER_AGENT"] = (
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 "
+        "(KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1"
+    )
+    client.post("/contas/login/", {"login": "ana@exemplo.com", "password": "senha-forte-123"})
+    html = client.get("/contas/sessions/").content.decode()
+    assert "iPhone · Safari" in html and "Este aparelho" in html
+    assert "Aparelhos conectados" in html and "Iniciado em" in html
+    assert "127.0.0.1" not in html and "Endereço IP" not in html
+
+
+@pytest.mark.parametrize("url, destino", [
+    ("/contas/email/", "/conta/"),
+    ("/contas/password/change/", "/conta/"),
+    ("/contas/sessions/", "/conta/"),
+    ("/contas/2fa/webauthn/", "/conta/seguranca/"),
+    ("/privacidade/", "/conta/"),
+])
+def test_telas_de_conta_tem_voltar(client, com_chave, url, destino):
+    client.force_login(com_chave)
+    assert f'<a class="link-acao" href="{destino}">Voltar</a>' in client.get(url).content.decode()
+
+
+def test_telas_de_entrada_voltam_para_o_inicio(client):
+    assert '<a class="link-acao" href="/">Voltar</a>' in client.get("/contas/login/").content.decode()

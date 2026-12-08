@@ -2,6 +2,7 @@
 
 {% block titulo %}Política de privacidade · Site Finanças{% endblock %}
 {% block titulo_topo %}<h1 class="topo-titulo">Privacidade</h1>{% endblock %}
+{% block topo_direita %}<a class="link-acao" href="{% if user.is_authenticated %}{% url 'conta' %}{% else %}{% url 'inicio' %}{% endif %}">Voltar</a>{% endblock %}
 
 {% block conteudo %}
 <article class="texto-legal">

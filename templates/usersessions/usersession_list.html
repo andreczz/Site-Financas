@@ -1,0 +1,36 @@
+{% extends "usersessions/base_manage.html" %}
+{% load humanize codigo visual %}
+{% comment %}
+  Substitui a tabela do allauth 65.23.1: no celular ela não cabia.
+  Mostra só quando a sessão começou e em qual aparelho (o IP continua guardado, mas não aparece).
+{% endcomment %}
+{% block head_title %}Aparelhos conectados{% endblock head_title %}
+{% block content %}
+  <h1>Aparelhos conectados</h1>
+  <p>Onde sua conta está aberta agora.</p>
+  <ul class="lista-chaves">
+    {% for session in sessions %}
+      <li class="chave-item">
+        <div class="chave-info">
+          {% icone "aparelhos" %}
+          <div>
+            <strong class="chave-nome">{{ session.user_agent|aparelho }}</strong>
+            <span class="chave-uso">Iniciado em {{ session.created_at|date:"d/m/Y \à\s H:i" }}</span>
+            {% if session.is_current %}<span class="selos"><span class="selo verificado">Este aparelho</span></span>{% endif %}
+          </div>
+        </div>
+      </li>
+    {% endfor %}
+  </ul>
+  {% if session_count > 1 %}
+    <form method="post" action="{% url 'usersessions_list' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn-contorno btn-cheio">Sair dos outros aparelhos</button>
+    </form>
+  {% else %}
+    <form method="post" action="{% url 'account_logout' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn-contorno btn-cheio">Sair</button>
+    </form>
+  {% endif %}
+{% endblock content %}

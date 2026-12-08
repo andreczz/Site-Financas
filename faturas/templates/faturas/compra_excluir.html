@@ -3,6 +3,7 @@
 
 {% block titulo %}Excluir compra · Site Finanças{% endblock %}
 {% block titulo_topo %}<h1 class="topo-titulo">Excluir compra</h1>{% endblock %}
+{% block topo_direita %}<a class="link-acao" href="{% url 'faturas:compra' compra.pk %}">Voltar</a>{% endblock %}
 
 {% block conteudo %}
   <section class="grupo">

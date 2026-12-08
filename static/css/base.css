@@ -794,3 +794,19 @@ button.abrir-calendario[aria-expanded="true"] { background: var(--cedula-tom); }
 .chave-acoes .btn.perigo { color: var(--erro); }
 .chave-acoes .btn.perigo:hover { background: var(--erro-tom); color: var(--erro); }
 .cartao-conta ul.lista-chaves { padding-left: 0; margin-left: 0; }
+
+/* Grupos de botões das telas de conta: um embaixo do outro, separados. */
+.grupo-botoes { display: grid; gap: 10px; margin-top: 4px; }
+.grupo-botoes > * { width: 100%; margin: 0 !important; }
+.cartao-conta a.btn + a.btn { margin-top: 10px; }
+.btn-contorno.perigo, button.btn-contorno.perigo { color: var(--erro); }
+.btn-contorno.perigo:hover, button.btn-contorno.perigo:hover { background: var(--erro-tom); color: var(--erro); }
+
+/* Ativar autenticador: chave escondida até pedir */
+.chave-totp { margin: 14px 0; }
+.chave-totp > summary { cursor: pointer; color: var(--cedula); font-weight: 600; font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 3px; }
+.chave-totp[open] > summary { margin-bottom: 8px; }
+.chave-totp input { font-family: ui-monospace, monospace; letter-spacing: .04em; font-size: 0.9375rem; }
+.btn, button { text-align: center; }
+.grupo-botoes > * { padding-top: 8px; padding-bottom: 8px; }
+.cartao-conta form > img, .cartao-conta img[src^="data:image/svg"] { display: block; margin: 8px auto 4px; max-width: 220px; }

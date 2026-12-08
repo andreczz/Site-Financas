@@ -31,3 +31,23 @@ def minutos(segundos):
 def tem_nao_verificado(emails):
     """Algum dos e-mails da conta ainda não foi verificado?"""
     return any(not e.verified for e in emails)
+
+
+_APARELHOS = [
+    ("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Windows", "Windows"),
+    ("Macintosh", "Mac"), ("Mac OS X", "Mac"), ("CrOS", "Chromebook"), ("Linux", "Linux"),
+]
+_NAVEGADORES = [  # a ordem importa: o Chrome também diz "Safari", o Edge também diz "Chrome"
+    ("EdgiOS", "Edge"), ("Edg/", "Edge"), ("OPR/", "Opera"), ("SamsungBrowser", "Samsung Internet"),
+    ("CriOS", "Chrome"), ("FxiOS", "Firefox"), ("Firefox/", "Firefox"), ("Chrome/", "Chrome"),
+    ("Safari/", "Safari"),
+]
+
+
+@register.filter
+def aparelho(user_agent):
+    """'Mozilla/5.0 (iPhone; ...) ... Safari/604.1' -> 'iPhone · Safari'."""
+    ua = user_agent or ""
+    sistema = next((nome for marca, nome in _APARELHOS if marca in ua), "Aparelho desconhecido")
+    navegador = next((nome for marca, nome in _NAVEGADORES if marca in ua), "")
+    return f"{sistema} · {navegador}" if navegador else sistema

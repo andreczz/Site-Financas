@@ -1,0 +1,11 @@
+{% load allauth %}{% comment %}
+  Cópia do allauth 65.23.1 com classes: botões-link viram botões de verdade (antes eram
+  links soltos lado a lado), e "outline"/"secondary"/"danger" ganham o visual secundário.
+{% endcomment %}{% with t=attrs.tags|default:"" %}<{% if attrs.href %}a href="{{ attrs.href }}"{% else %}button{% endif %}
+ class="{% if attrs.href %}btn btn-cheio{% endif %}{% if 'outline' in t or 'secondary' in t or 'danger' in t or 'tool' in t %} btn-contorno{% endif %}{% if 'danger' in t %} perigo{% endif %}"
+{% if attrs.form %}form="{{ attrs.form }}"{% endif %}
+{% if attrs.id %}id="{{ attrs.id }}"{% endif %}
+{% if attrs.name %}name="{{ attrs.name }}"{% endif %}
+{% if attrs.value %}value="{{ attrs.value }}"{% endif %}
+{% if attrs.type %}type="{{ attrs.type }}"{% endif %}
+>{% slot %}{% endslot %}</{% if attrs.href %}a{% else %}button{% endif %}>{% endwith %}

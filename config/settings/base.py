@@ -78,6 +78,7 @@ TEMPLATES = [
                 "django.template.context_processors.csp",
                 "contas.contexto.seguranca",
                 "paginas.contexto.menu",
+                "paginas.contexto.voltar",
             ],
         },
     },
@@ -139,6 +140,12 @@ ACCOUNT_FORMS = {
     "reset_password_from_key": "contas.forms.NovaSenhaForm",
     "add_email": "contas.forms.AdicionarEmailForm",
     "confirm_email_verification_code": "contas.forms.ConfirmarCodigoForm",
+    "reauthenticate": "contas.forms.ReautenticarForm",
+}
+MFA_FORMS = {  # só tiram os dois-pontos dos rótulos
+    "activate_totp": "contas.forms.AtivarAutenticadorForm",
+    "authenticate": "contas.forms.CodigoDoisFatoresForm",
+    "reauthenticate": "contas.forms.ReautenticarDoisFatoresForm",
 }
 ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED = True
 ACCOUNT_EMAIL_VERIFICATION_BY_CODE_TIMEOUT = 15 * 60  # mostrado na tela como contagem regressiva

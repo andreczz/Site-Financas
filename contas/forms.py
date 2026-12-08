@@ -1,6 +1,8 @@
 """Formulários de conta do allauth com os rótulos no padrão do site (sem ':' no final)."""
 
 from allauth.account import forms as af
+from allauth.mfa.base import forms as mfa_base
+from allauth.mfa.totp import forms as mfa_totp
 from django import forms
 
 
@@ -86,4 +88,20 @@ class ExcluirContaForm(_SemDoisPontos, forms.Form):
 
 
 class ConfirmarCodigoForm(_SemDoisPontos, af.ConfirmEmailVerificationCodeForm):
+    pass
+
+
+class ReautenticarForm(_SemDoisPontos, af.ReauthenticateForm):
+    pass
+
+
+class AtivarAutenticadorForm(_SemDoisPontos, mfa_totp.ActivateTOTPForm):
+    pass
+
+
+class CodigoDoisFatoresForm(_SemDoisPontos, mfa_base.AuthenticateForm):
+    pass
+
+
+class ReautenticarDoisFatoresForm(_SemDoisPontos, mfa_base.ReauthenticateForm):
     pass

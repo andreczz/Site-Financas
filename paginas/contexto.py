@@ -1,4 +1,4 @@
-"""Indica qual item do menu inferior está ativo, a partir da página aberta."""
+"""Indica qual item do menu inferior está ativo e para onde vai o "Voltar" das telas de conta."""
 
 CARTOES = {"cartoes", "novo_cartao", "editar_cartao"}
 
@@ -14,3 +14,12 @@ def menu(request):
     if rota.url_name in {"conta", "seguranca"} or request.path.startswith("/contas/"):
         return {"menu_ativo": "conta"}
     return {"menu_ativo": ""}
+
+
+def voltar(request):
+    """Destino do "Voltar" nas telas de conta (allauth), que não têm um destino próprio."""
+    if not getattr(request, "user", None) or not request.user.is_authenticated:
+        return {"voltar_conta": "/"}
+    if request.path.startswith(("/contas/2fa/", "/contas/reauthenticate")):
+        return {"voltar_conta": "/conta/seguranca/"}
+    return {"voltar_conta": "/conta/"}
