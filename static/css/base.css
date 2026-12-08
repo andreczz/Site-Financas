@@ -781,3 +781,16 @@ button.abrir-calendario[aria-expanded="true"] { background: var(--cedula-tom); }
 .selo.principal { background: #E3ECF7; color: #1F4E86; }
 .selo.pendente { background: var(--grifo-tom); color: var(--grifo-texto); }
 .email-unico { padding: 14px; border-radius: 12px; background: var(--papel); margin-bottom: 14px; }
+
+/* ---------- Chaves de acesso ---------- */
+.lista-chaves { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 10px; }
+.chave-item { padding: 14px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--linha); }
+.chave-info { display: flex; gap: 12px; align-items: flex-start; }
+.chave-info > .ic { flex: none; width: 24px; height: 24px; color: var(--cedula); margin-top: 2px; }
+.chave-nome { display: block; font-size: 1rem; }
+.chave-uso { display: block; color: var(--suave); font-size: 0.875rem; margin-top: 2px; }
+.chave-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.chave-acoes .btn { min-height: 42px; font-size: 0.9375rem; }
+.chave-acoes .btn.perigo { color: var(--erro); }
+.chave-acoes .btn.perigo:hover { background: var(--erro-tom); color: var(--erro); }
+.cartao-conta ul.lista-chaves { padding-left: 0; margin-left: 0; }

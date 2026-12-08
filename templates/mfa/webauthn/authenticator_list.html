@@ -1,73 +1,36 @@
 {% extends "mfa/webauthn/base.html" %}
-{% load i18n %}
-{% load static %}
-{% load allauth %}
-{% load humanize %}
-{% comment %}Cópia do allauth 65.23.1: "Not used." vinha sem tradução.{% endcomment %}
+{% load humanize visual %}
+{% comment %}
+  Substitui a tabela do allauth 65.23.1 por uma lista para celular: cada chave num bloco,
+  com "Editar" e "Remover" separados, e o botão de adicionar fora dos blocos.
+  O selo "Chave de acesso / Não especificado" foi retirado: só dizia se o aparelho informou
+  o tipo da chave, o que não muda nada para quem usa.
+{% endcomment %}
+{% block head_title %}Chaves de acesso{% endblock head_title %}
 {% block content %}
-    {% element h1 %}
-        {% trans "Security Keys" %}
-    {% endelement %}
-    {% if authenticators|length == 0 %}
-        {% element p %}
-            {% blocktranslate %}No security keys have been added.{% endblocktranslate %}
-        {% endelement %}
-    {% else %}
-        {% element table %}
-            {% element thead %}
-                {% element th %}
-                    {% translate "Key" %}
-                {% endelement %}
-                {% element th %}
-                    {% translate "Usage" %}
-                {% endelement %}
-                {% element th %}
-                {% endelement %}
-            {% endelement %}
-            {% element tbody %}
-                {% for authenticator in authenticators %}
-                    {% element tr %}
-                        {% element td %}
-                            {{ authenticator }}
-                            {% if authenticator.wrap.is_passwordless is True %}
-                                {% element badge tags="mfa,key,primary" %}
-                                    {% translate "Passkey" %}
-                                {% endelement %}
-                            {% elif authenticator.wrap.is_passwordless is False %}
-                                {% element badge tags="mfa,key,secondary" %}
-                                    {% translate "Security key" %}
-                                {% endelement %}
-                            {% else %}
-                                {% element badge title=_("This key does not indicate whether it is a passkey.") tags="mfa,key,warning" %}
-                                    {% translate "Unspecified" %}
-                                {% endelement %}
-                            {% endif %}
-                        {% endelement %}
-                        {% element td %}
-                            {% blocktranslate with created_at=authenticator.created_at|date:"SHORT_DATE_FORMAT" %}Added on {{ created_at }}{% endblocktranslate %}.
-                            {% if authenticator.last_used_at %}
-                                {% blocktranslate with last_used=authenticator.last_used_at|naturaltime %}Last used {{ last_used }}{% endblocktranslate %}
-                            {% else %}
-                                Ainda não usada.
-                            {% endif %}
-                        {% endelement %}
-                        {% element td align="right" %}
-                            {% url 'mfa_edit_webauthn' pk=authenticator.pk as edit_url %}
-                            {% element button tags="mfa,authenticator,edit,tool" href=edit_url %}
-                                {% translate "Edit" %}
-                            {% endelement %}
-                            {% url 'mfa_remove_webauthn' pk=authenticator.pk as remove_url %}
-                            {% element button tags="mfa,authenticator,danger,delete,tool" href=remove_url %}
-                                {% translate "Remove" %}
-                            {% endelement %}
-                        {% endelement %}
-                    {% endelement %}
-                {% endfor %}
-            {% endelement %}
-        {% endelement %}
-    {% endif %}
-    {% url 'mfa_add_webauthn' as add_url %}
-    {% element button href=add_url %}
-        {% translate "Add" %}
-    {% endelement %}
+  <h1>Chaves de acesso</h1>
+  <p>Entre com Face ID, digital ou o bloqueio de tela do aparelho, sem digitar a senha.</p>
+  {% if authenticators|length == 0 %}
+    <p class="dica">Nenhuma chave cadastrada ainda.</p>
+  {% else %}
+    <ul class="lista-chaves">
+      {% for authenticator in authenticators %}
+        <li class="chave-item">
+          <div class="chave-info">
+            {% icone "rosto" %}
+            <div>
+              <strong class="chave-nome">{{ authenticator }}</strong>
+              <span class="chave-uso">Adicionada em {{ authenticator.created_at|date:"d/m/Y" }}.
+                {% if authenticator.last_used_at %}Último uso {{ authenticator.last_used_at|naturaltime }}.{% else %}Ainda não usada.{% endif %}</span>
+            </div>
+          </div>
+          <div class="chave-acoes">
+            <a class="btn btn-contorno" href="{% url 'mfa_edit_webauthn' pk=authenticator.pk %}">Renomear</a>
+            <a class="btn btn-contorno perigo" href="{% url 'mfa_remove_webauthn' pk=authenticator.pk %}">Remover</a>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  <a class="btn btn-cheio" href="{% url 'mfa_add_webauthn' %}">{% icone "mais" %}Adicionar chave de acesso</a>
 {% endblock %}

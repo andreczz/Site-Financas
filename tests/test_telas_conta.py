@@ -37,7 +37,8 @@ def test_telas_de_conta_abrem(client, com_chave, url):
 
 def test_lista_de_chaves_mostra_a_chave(client, com_chave):
     client.force_login(com_chave)
-    assert "iPhone" in client.get("/contas/2fa/webauthn/").content.decode()
+    html = client.get("/contas/2fa/webauthn/").content.decode()
+    assert "iPhone" in html and "Não especificado" not in html and "Adicionar chave de acesso" in html
 
 
 def test_email_unico_so_mostra_endereco_e_selos(client, ana):

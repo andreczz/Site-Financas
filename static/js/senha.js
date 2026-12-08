@@ -26,7 +26,7 @@
     botao.type = "button";
     function desenhar() {
       var visivel = input.type === "text";
-      botao.innerHTML = visivel ? OLHO_FECHADO : OLHO;
+      botao.innerHTML = visivel ? OLHO : OLHO_FECHADO;  // olho aberto = senha à mostra
       botao.setAttribute("aria-label", visivel ? "Ocultar senha" : "Mostrar senha");
       botao.setAttribute("aria-pressed", visivel ? "true" : "false");
     }
