@@ -12,7 +12,8 @@ from django.db.models import Sum
 
 from nucleo.ciclos import Ciclo
 
-from .models import Cartao, Estorno, Fatura, Parcela
+from .models import Cartao, Estorno
+from .saldos import saldos_por_vencimento
 
 MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
 
@@ -88,34 +89,13 @@ class ResumoInicio:
         return sum(f.total for f in self.faturas)
 
 
-def _totais_por_vencimento(cartoes) -> dict[tuple[int, date], int]:
-    """(cartão, vencimento) -> total da fatura (saldo inicial + parcelas)."""
-    totais: dict[tuple[int, date], int] = defaultdict(int)
-    for f in Fatura.objects.filter(cartao__in=cartoes).values("cartao_id", "vencimento", "saldo_inicial_centavos"):
-        totais[(f["cartao_id"], f["vencimento"])] += f["saldo_inicial_centavos"]
-    somas = (
-        Parcela.objects.filter(fatura__cartao__in=cartoes)
-        .values("fatura__cartao_id", "fatura__vencimento")
-        .annotate(t=Sum("valor_centavos"))
-    )
-    for s in somas:
-        totais[(s["fatura__cartao_id"], s["fatura__vencimento"])] += s["t"]
-    estornos = (
-        Estorno.objects.filter(cartao__in=cartoes, fatura__isnull=False)
-        .values("fatura__cartao_id", "fatura__vencimento")
-        .annotate(t=Sum("valor_centavos"))
-    )
-    for e in estornos:
-        totais[(e["fatura__cartao_id"], e["fatura__vencimento"])] -= e["t"]
-    return totais
-
-
 def resumo_inicio(usuario, hoje: date, meses: int = 3) -> ResumoInicio:
     cartoes = list(Cartao.objects.do_usuario(usuario).prefetch_related("regras_antigas"))
     resumo = ResumoInicio()
     if not cartoes:
         return resumo
-    totais = _totais_por_vencimento(cartoes)
+    # Totais já com o crédito de estornos que passou de uma fatura para a seguinte.
+    totais = {chave: s.total for chave, s in saldos_por_vencimento(cartoes).items()}
 
     # Mês seguinte ao do vencimento mais cedo entre as faturas abertas: início do gráfico.
     futuros: dict[tuple[int, int], int] = defaultdict(int)

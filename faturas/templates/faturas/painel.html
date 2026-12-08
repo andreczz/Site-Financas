@@ -45,6 +45,8 @@
       {% endif %}
       <div>{% icone "cal_vence" %}<dt>Vence</dt><dd>{{ ciclo.vencimento|date:"d/m/Y" }}</dd></div>
       {% if saldo_inicial %}<div>{% icone "inicial" %}<dt>Valor inicial</dt><dd>{{ saldo_inicial|brl }}</dd></div>{% endif %}
+      {% if credito_anterior %}<div>{% icone "credito" %}<dt>Crédito da fatura anterior</dt><dd>−{{ credito_anterior|brl }}</dd></div>{% endif %}
+      {% if credito_seguinte %}<div>{% icone "credito" %}<dt>Crédito para a próxima fatura</dt><dd>{{ credito_seguinte|brl }}</dd></div>{% endif %}
       {% if comprometido_futuro %}<div>{% icone "camadas" %}<dt>Parcelas futuras</dt><dd>{{ comprometido_futuro|brl }}</dd></div>{% endif %}
     </dl>
 

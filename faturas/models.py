@@ -196,9 +196,15 @@ class Fatura(models.Model):
     def total_estornos_centavos(self) -> int:
         return self.estornos.aggregate(total=Sum("valor_centavos"))["total"] or 0
 
-    def total_centavos(self) -> int:
-        """Saldo inicial + parcelas − estornos confirmados nesta fatura."""
+    def total_bruto_centavos(self) -> int:
+        """Saldo inicial + parcelas − estornos confirmados nesta fatura. Pode dar negativo."""
         return self.saldo_inicial_centavos + self.total_compras_centavos() - self.total_estornos_centavos()
+
+    def total_centavos(self) -> int:
+        """O que a pessoa paga: nunca negativo, já com o crédito de faturas anteriores."""
+        from .saldos import saldo_da_fatura
+
+        return saldo_da_fatura(self.cartao, self.vencimento).total
 
 
 class CompraQuerySet(DoUsuarioQuerySet):

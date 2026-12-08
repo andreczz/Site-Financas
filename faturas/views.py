@@ -21,6 +21,7 @@ from .correcoes import alerta_de_meta
 from .bancos import BANCOS, CORES_CLARAS, ESCOLHAS_BANCO
 from .forms import NovoCartaoForm, PersonalizarCartaoForm, RegistrarForm
 from .models import Cartao, Estorno, Fatura, Parcela
+from .saldos import saldo_da_fatura
 from .servicos import (
     cadastrar_cartao, definir_cartao_padrao, hoje_do_usuario, personalizar_cartao, registrar_texto,
     simular_troca,
@@ -60,7 +61,8 @@ def _dados_da_fatura(cartao, hoje, ref):
     linha = cartao.linha
     atual, ciclo = _ciclo_da_referencia(linha, hoje, ref)
     fatura = Fatura.objects.filter(cartao=cartao, vencimento=ciclo.vencimento).first()
-    total = fatura.total_centavos() if fatura else 0
+    saldo = saldo_da_fatura(cartao, ciclo.vencimento)
+    total = saldo.total
 
     if ciclo.vencimento == atual.vencimento:
         situacao = "aberta"
@@ -90,6 +92,8 @@ def _dados_da_fatura(cartao, hoje, ref):
         "fatura": fatura,
         "total": total,
         "saldo_inicial": fatura.saldo_inicial_centavos if fatura else 0,
+        "credito_anterior": saldo.credito_anterior,
+        "credito_seguinte": saldo.credito_seguinte,
         "lancamentos": lancamentos,
         "estornos_fatura": estornos_fatura,
         "estornos_pendentes": estornos_pendentes,
