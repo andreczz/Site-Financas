@@ -30,7 +30,7 @@ class TamanhoMinimoValidator(pv.MinimumLengthValidator):
 
 class SenhaComumValidator(pv.CommonPasswordValidator):
     def get_error_message(self):
-        return "Essa senha é muito usada. Escolha outra."
+        return "Essa senha é muito fraca. Tente uma mais forte, misturando letras, números e símbolos."
 
     def get_help_text(self):
         return "Não pode ser uma senha muito usada."

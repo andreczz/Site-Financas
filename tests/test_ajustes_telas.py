@@ -103,3 +103,7 @@ def test_avisos_tem_botao_de_fechar(client, django_user_model):
     resposta = client.post("/contas/login/", {"login": "a@b.com", "password": "senha-forte-123"}, follow=True)
     html = resposta.content.decode()
     assert 'data-nivel="success"' in html and 'class="fechar-mensagem"' in html
+
+
+def test_senha_comum_diz_que_e_fraca():
+    assert "Essa senha é muito fraca. Tente uma mais forte, misturando letras, números e símbolos." in _erros("p@ssw0rd")
