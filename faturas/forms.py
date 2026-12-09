@@ -8,6 +8,7 @@ from nucleo.dinheiro import ValorInvalido, formatar_brl, texto_para_centavos
 
 from nucleo.categorias import Categoria, categoria_por_texto, todas_as_categorias
 from nucleo.ciclos import MAX_DIAS_ANTES
+from nucleo.parcelas import PRIMEIRA_PARCELA
 
 from .bancos import ESCOLHAS_BANCO, ESCOLHAS_COR, TEXTURAS, deduzir_banco, nome_do_banco
 from .models import Cartao
@@ -295,32 +296,40 @@ class ParcelasEmAndamentoForm(SemDoisPontos, forms.Form):
         help_text="O valor de uma parcela, como aparece na fatura.",
     )
     parcela_atual = forms.IntegerField(
-        label="Parcela desta fatura", min_value=2, max_value=48, error_messages=_ERROS_PARCELA,
+        label="Parcela desta fatura", min_value=2, max_value=48,
+        error_messages={**_ERROS_PARCELA, "min_value": PRIMEIRA_PARCELA},
         widget=forms.TextInput(attrs={**_NUMERO_PARCELA, "placeholder": "3"}),
     )
     total_parcelas = forms.IntegerField(
         label="De quantas", min_value=2, max_value=48, error_messages=_ERROS_PARCELA,
         widget=forms.TextInput(attrs={**_NUMERO_PARCELA, "placeholder": "4"}),
     )
+    # Só é perguntado quando o cartão tem uma fatura que já fechou e ainda não venceu:
+    # aí a parcela pode estar nela ou na aberta (um mês de diferença).
     fatura = forms.ChoiceField(
-        label="Em qual fatura você viu essa parcela", widget=forms.RadioSelect, initial="aberta",
-        choices=[
-            ("aberta", "Na fatura aberta, que ainda vai fechar"),
-            ("fechada", "Na fatura que já fechou e ainda não paguei"),
-        ],
-        help_text="Na dúvida, escolha a aberta.",
+        label="Em qual fatura você viu essa parcela", widget=forms.RadioSelect, required=False,
+        choices=[("fechada", "fechada"), ("aberta", "aberta")],
+        help_text="Confira a data de vencimento no app do banco.",
     )
 
-    def __init__(self, *args, usuario, **kwargs):
+    def __init__(self, *args, usuario, faturas_em_aberto=None, **kwargs):
+        """faturas_em_aberto: {id do cartão: (ciclo da fechada que ainda não venceu ou None, ciclo aberto)}."""
         super().__init__(*args, **kwargs)
         self.fields["cartao"].queryset = Cartao.objects.do_usuario(usuario)
         self.fields["cartao"].label_from_instance = lambda c: f"@{c.apelido}"
+        self.faturas_em_aberto = faturas_em_aberto or {}
 
     def clean(self):
         dados = super().clean()
         atual, total = dados.get("parcela_atual"), dados.get("total_parcelas")
         if atual and total and atual > total:
             self.add_error("parcela_atual", "A parcela desta fatura não pode passar do total.")
+        cartao = dados.get("cartao")
+        fechada = cartao and self.faturas_em_aberto.get(cartao.pk, (None, None))[0]
+        if not fechada:
+            dados["fatura"] = "aberta"  # não há dúvida: só a aberta está por pagar
+        elif dados.get("fatura") not in ("aberta", "fechada"):
+            self.add_error("fatura", "Escolha em qual fatura você viu a parcela.")
         return dados
 
 

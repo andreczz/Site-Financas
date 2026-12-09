@@ -282,3 +282,42 @@ def test_tela_do_aviso_e_link_preenchido(cliente, xp):
         "texto": "relógio 400 em 4x 15/10", "cartao": xp.pk, "fuso": "", "confirmar": "on", "confirmar_antigas": "on",
     })
     assert resposta.status_code == 302 and Compra.objects.count() == 1
+
+
+# ---------- Pergunta da fatura só quando faz diferença ----------
+
+@pytestmark_db
+def test_sem_fatura_fechada_por_pagar_nao_pergunta(cliente, xp):
+    pagina = cliente.get("/fatura/cartoes/parcelas-em-andamento/").content.decode()
+    assert "data-pergunta-fatura hidden" in pagina
+    resposta = cliente.post("/fatura/cartoes/parcelas-em-andamento/", {
+        "cartao": xp.pk, "descricao": "relógio", "valor_parcela": "100", "parcela_atual": "3", "total_parcelas": "4",
+    })
+    assert resposta.status_code == 302
+
+
+@pytestmark_db
+def test_com_fatura_fechada_por_pagar_pergunta_com_as_datas(cliente, ana, xp, monkeypatch):
+    # Nubank fecha dia 3 e vence dia 10. Em 08/12, a fatura de 10/12 fechou e ainda não venceu.
+    monkeypatch.setattr("faturas.views.hoje_do_usuario", lambda usuario: date(2026, 12, 8))
+    nu = cadastrar_cartao(ana, apelido="nubank", instituicao="Nubank", dia_fechamento=3, dia_vencimento=10)
+    url = "/fatura/cartoes/parcelas-em-andamento/?cartao=nubank"
+    pagina = cliente.get(url).content.decode()
+    assert "data-pergunta-fatura hidden" not in pagina
+    assert "10/12</strong> (já fechou)" in pagina and "10/01</strong> (aberta)" in pagina
+
+    dados = {"cartao": nu.pk, "descricao": "PlayStation", "valor_parcela": "1000", "parcela_atual": "2", "total_parcelas": "5"}
+    sem_escolha = cliente.post(url, dados)
+    assert "Escolha em qual fatura você viu a parcela." in sem_escolha.content.decode()
+
+    assert cliente.post(url, {**dados, "fatura": "fechada"}).status_code == 302
+    compra = Compra.objects.get(descricao="PlayStation")
+    assert _faturas(compra)[0] == (2, date(2026, 12, 10), 1000_00)
+
+
+@pytestmark_db
+def test_primeira_parcela_explica_o_que_fazer(cliente, xp):
+    resposta = cliente.post("/fatura/cartoes/parcelas-em-andamento/", {
+        "cartao": xp.pk, "descricao": "PlayStation", "valor_parcela": "1000", "parcela_atual": "1", "total_parcelas": "5",
+    })
+    assert "registre como compra nova, com o valor total" in resposta.content.decode()

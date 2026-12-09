@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load dinheiro visual %}
+{% load static dinheiro visual %}
 
 {% block titulo %}Parcelas em andamento · Site Finanças{% endblock %}
 {% block titulo_topo %}<h1 class="topo-titulo">Parcelas em andamento</h1>{% endblock %}
@@ -23,12 +23,15 @@
         {% include "faturas/partes/campo.html" with campo=form.parcela_atual %}
         {% include "faturas/partes/campo.html" with campo=form.total_parcelas %}
       </div>
-      <fieldset class="campo{% if form.fatura.errors %} com-erro{% endif %}">
+      <fieldset class="campo{% if form.fatura.errors %} com-erro{% endif %}" data-pergunta-fatura{% if not fechada_atual %} hidden{% endif %}>
         <legend>{{ form.fatura.label }}</legend>
-        {% for opcao in form.fatura %}<label class="opcao">{{ opcao.tag }}<span>{{ opcao.choice_label }}</span></label>{% endfor %}
+        {% for opcao in form.fatura %}
+          <label class="opcao">{{ opcao.tag }}<span>Fatura que vence em <strong data-vencimento="{{ opcao.data.value }}">{% if opcao.data.value == "fechada" %}{{ fechada_atual.vencimento|date:"d/m" }}{% else %}{{ aberta_atual.vencimento|date:"d/m" }}{% endif %}</strong> ({% if opcao.data.value == "fechada" %}já fechou{% else %}aberta{% endif %})</span></label>
+        {% endfor %}
         <p class="dica">{{ form.fatura.help_text }}</p>
         {% for erro in form.fatura.errors %}<p class="erro-campo">{{ erro }}</p>{% endfor %}
       </fieldset>
+      {{ opcoes_fatura|json_script:"opcoes-fatura" }}
     </section>
     <p class="dica">Só entram as parcelas desta fatura em diante. As anteriores já foram pagas e ficam de fora. Se é a 1ª parcela, registre como compra nova, com o valor total.</p>
     <div class="acoes-form">
@@ -51,4 +54,8 @@
       </ol>
     </section>
   {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script src="{% static 'js/parcelas-em-andamento.js' %}" defer></script>
 {% endblock %}

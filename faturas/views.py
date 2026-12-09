@@ -255,14 +255,17 @@ def parcelas_em_andamento(request):
     for campo in ("descricao", "valor_parcela", "total_parcelas"):  # vindo do aviso de compra antiga
         if request.GET.get(campo):
             inicial[campo] = request.GET[campo][:120]
-    form = ParcelasEmAndamentoForm(request.POST or None, usuario=request.user, initial=inicial)
+    hoje = hoje_do_usuario(request.user)
+    em_aberto = {c.pk: _faturas_em_aberto(c, hoje) for c in cartoes}
+    form = ParcelasEmAndamentoForm(request.POST or None, usuario=request.user, initial=inicial,
+                                   faturas_em_aberto=em_aberto)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
             r = registrar_parcelas_em_andamento(
                 request.user, d["cartao"], descricao=d["descricao"], valor_parcela_centavos=d["valor_parcela"],
                 parcela_atual=d["parcela_atual"], total_parcelas=d["total_parcelas"],
-                hoje=hoje_do_usuario(request.user), na_fatura_fechada=d["fatura"] == "fechada",
+                hoje=hoje, na_fatura_fechada=d["fatura"] == "fechada",
             )
         except ValidationError as erro:
             _copiar_erros(form, erro)
@@ -290,8 +293,29 @@ def parcelas_em_andamento(request):
         "form": form,
         "novo": request.GET.get("novo") == "1",
         "escolhido": escolhido,
+        # Para a pergunta da fatura: vencimentos de cada cartão (o script troca ao mudar o cartão).
+        "cartao_atual": (atual := _cartao_do_form(form, escolhido, cartoes)),
+        "fechada_atual": em_aberto[atual.pk][0],
+        "aberta_atual": em_aberto[atual.pk][1],
+        "opcoes_fatura": [
+            {"cartao": pk, "fechada": f.vencimento.strftime("%d/%m") if f else "", "aberta": a.vencimento.strftime("%d/%m")}
+            for pk, (f, a) in em_aberto.items()
+        ],
         "em_andamento": [{"compra": c, "ultima": ps[-1], "faltam": len(ps)} for c, ps in compras.items()],
     })
+
+
+def _cartao_do_form(form, escolhido, cartoes):
+    valor = str(form["cartao"].value() or "")
+    return next((c for c in cartoes if str(c.pk) == valor), escolhido)
+
+
+def _faturas_em_aberto(cartao, hoje):
+    """(fatura que já fechou e ainda não venceu, ou None; fatura aberta)."""
+    linha = cartao.linha
+    aberta = linha.enquadrar(hoje).ciclo
+    fechada = linha.deslocar(aberta, -1)
+    return (fechada if fechada.vencimento >= hoje else None), aberta
 
 
 def _dados_visuais() -> dict:
