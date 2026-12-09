@@ -7,7 +7,7 @@
 
 {% block conteudo %}
   {% if cartoes %}
-    <p class="intro">Toque em um cartão para ver a fatura. O padrão recebe as compras digitadas sem @.</p>
+    <p class="intro">Toque em um cartão para ver a fatura.{% if cartoes|length > 1 %} O cartão padrão já vem escolhido quando você registra uma compra.{% endif %}</p>
     {% for c in cartoes %}
       <section class="bloco-cartao" aria-label="Cartão @{{ c.apelido }}">
         {% url 'faturas:painel' as url_painel %}
