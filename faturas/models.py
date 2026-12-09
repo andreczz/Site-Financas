@@ -218,6 +218,9 @@ class Compra(models.Model):
         validators=[MinValueValidator(1), MaxValueValidator(LIMITE_VALOR_CENTAVOS)]
     )
     quantidade_parcelas = models.PositiveSmallIntegerField(default=1)
+    # Parcelas em andamento: compra feita antes de usar o app. Só existem as parcelas a partir
+    # desta (as anteriores já foram pagas). Nesse caso, data_compra é o dia do cadastro.
+    parcela_inicial = models.PositiveSmallIntegerField(default=1)
     data_compra = models.DateField()
     categoria = models.CharField(max_length=60)
     subcategoria = models.CharField(max_length=60, blank=True)
@@ -237,6 +240,10 @@ class Compra(models.Model):
                 condition=Q(quantidade_parcelas__gte=1, quantidade_parcelas__lte=48),
                 name="compra_parcelas_validas",
             ),
+            models.CheckConstraint(
+                condition=Q(parcela_inicial__gte=1, parcela_inicial__lte=models.F("quantidade_parcelas")),
+                name="compra_parcela_inicial_valida",
+            ),
         ]
         indexes = [models.Index(fields=["cartao", "data_compra"])]
 
@@ -246,6 +253,15 @@ class Compra(models.Model):
     @property
     def parcelada(self) -> bool:
         return self.quantidade_parcelas > 1
+
+    @property
+    def em_andamento(self) -> bool:
+        """Cadastrada como parcelas em andamento (começou antes de usar o app)."""
+        return self.parcela_inicial > 1
+
+    @property
+    def valor_parcela_centavos(self) -> int:
+        return self.valor_total_centavos // self.quantidade_parcelas
 
 
 class Parcela(models.Model):

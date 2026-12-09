@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load dinheiro visual %}
+
+{% block titulo %}Parcelas em andamento · Site Finanças{% endblock %}
+{% block titulo_topo %}<h1 class="topo-titulo">Parcelas em andamento</h1>{% endblock %}
+{% block topo_direita %}<a class="link-acao" href="{% url 'faturas:cartoes' %}">Voltar</a>{% endblock %}
+
+{% block conteudo %}
+  {% if novo %}
+    <p class="intro">Tem compras parceladas que começaram antes de você usar o app? Cadastre aqui. Se não tiver, toque em Pular.</p>
+  {% else %}
+    <p class="intro">Para compras parceladas feitas antes de você usar o app. Copie da fatura do banco, que mostra algo como <strong>RELÓGIO 03/04</strong>.</p>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="erros">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
+    <section class="grupo">
+      {% if form.fields.cartao.queryset.count > 1 %}{% include "faturas/partes/campo.html" with campo=form.cartao %}{% else %}<input type="hidden" name="cartao" value="{{ escolhido.pk }}">{% endif %}
+      {% include "faturas/partes/campo.html" with campo=form.descricao %}
+      {% include "faturas/partes/campo.html" with campo=form.valor_parcela antes="R$" %}
+      <div class="dupla">
+        {% include "faturas/partes/campo.html" with campo=form.parcela_atual %}
+        {% include "faturas/partes/campo.html" with campo=form.total_parcelas %}
+      </div>
+      <fieldset class="campo{% if form.fatura.errors %} com-erro{% endif %}">
+        <legend>{{ form.fatura.label }}</legend>
+        {% for opcao in form.fatura %}<label class="opcao">{{ opcao.tag }}<span>{{ opcao.choice_label }}</span></label>{% endfor %}
+        <p class="dica">{{ form.fatura.help_text }}</p>
+        {% for erro in form.fatura.errors %}<p class="erro-campo">{{ erro }}</p>{% endfor %}
+      </fieldset>
+    </section>
+    <p class="dica">Só entram as parcelas desta fatura em diante. As anteriores já foram pagas e ficam de fora. Se é a 1ª parcela, registre como compra nova, com o valor total.</p>
+    <div class="acoes-form">
+      <button type="submit" class="btn-cheio">Cadastrar parcelas</button>
+      <a class="btn btn-texto btn-cheio" href="{% url 'faturas:painel' %}?cartao={{ escolhido.apelido }}">{% if novo %}Pular{% else %}Concluir{% endif %}</a>
+    </div>
+  </form>
+
+  {% if em_andamento %}
+    <section class="bloco">
+      <h2 class="lista-titulo">Já cadastradas</h2>
+      <ol class="linhas">
+        {% for item in em_andamento %}
+          <li>
+            <span class="l-desc"><a href="{% url 'faturas:compra' item.compra.pk %}"><strong>{{ item.compra.descricao }}</strong></a>
+              <small>@{{ item.compra.cartao.apelido }}, falta{{ item.faltam|pluralize:"m" }} {{ item.faltam }}, até a fatura de {{ item.ultima.fatura.vencimento|date:"m/Y" }}</small></span>
+            <span class="l-valor">{{ item.compra.valor_parcela_centavos|brl }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+    </section>
+  {% endif %}
+{% endblock %}

@@ -19,7 +19,8 @@ from django.utils import timezone
 
 from nucleo.categorias import Categoria
 from nucleo.dinheiro import formatar_brl
-from nucleo.parcelas import MAX_PARCELAS, ParcelamentoInvalido, gerar_parcelas
+from nucleo.ciclos import Ciclo
+from nucleo.parcelas import MAX_PARCELAS, ParcelamentoInvalido, gerar_parcelas, gerar_parcelas_em_andamento
 
 from .models import Cartao, Compra, Estorno, HistoricoCompra, Parcela
 from .servicos import obter_fatura
@@ -85,6 +86,8 @@ def corrigir_compra(
         raise PermissionDenied("Cartão não pertence a este usuário.")
     compra = Compra.objects.select_for_update().get(pk=compra.pk)
     _ativa(compra)
+    if compra.em_andamento:
+        raise ValidationError("Use a correção de parcelas em andamento para esta compra.")
     if not 1 <= quantidade_parcelas <= MAX_PARCELAS:
         raise ValidationError({"quantidade_parcelas": f"Use de 1 a {MAX_PARCELAS} parcelas."})
     estornado = total_estornado(compra)
@@ -127,6 +130,66 @@ def corrigir_compra(
     compra.parcelas.all().delete()
     Parcela.objects.bulk_create([
         Parcela(compra=compra, fatura=obter_fatura(cartao, p.ciclo), numero=p.numero, valor_centavos=p.valor_centavos)
+        for p in parcelas
+    ])
+    HistoricoCompra.objects.create(compra=compra, acao="correcao", detalhes=mudancas)
+    return mudancas
+
+
+@transaction.atomic
+def corrigir_parcelas_em_andamento(
+    usuario, compra: Compra, *, descricao: str, valor_parcela_centavos: int, total_parcelas: int,
+    categoria: Categoria,
+) -> list[str]:
+    """Correção de uma compra cadastrada como parcelas em andamento.
+
+    A parcela de partida continua na mesma fatura; só mudam valor, total e textos.
+    Para trocar de cartão ou de parcela de partida, exclua e cadastre de novo.
+    """
+    _garantir_dono(usuario, compra)
+    compra = Compra.objects.select_for_update().select_related("cartao").get(pk=compra.pk)
+    _ativa(compra)
+    if total_parcelas < compra.parcela_inicial:
+        raise ValidationError({"quantidade_parcelas": (
+            f"Esta compra começou a ser acompanhada na parcela {compra.parcela_inicial}; "
+            f"o total não pode ser menor que isso."
+        )})
+    novo_total = valor_parcela_centavos * total_parcelas
+    estornado = total_estornado(compra)
+    if novo_total < estornado:
+        raise ValidationError({"valor": f"Já há {formatar_brl(estornado)} em estornos desta compra."})
+
+    mudancas = []
+    def anotar(rotulo, antes, depois, formato=str):
+        if antes != depois:
+            mudancas.append(f"{rotulo}: {formato(antes)} → {formato(depois)}")
+    anotar("Descrição", compra.descricao, descricao.strip())
+    anotar("Valor da parcela", compra.valor_parcela_centavos, valor_parcela_centavos, formatar_brl)
+    anotar("Parcelas", compra.quantidade_parcelas, total_parcelas, lambda n: f"{n}x")
+    anotar("Categoria", Categoria(compra.categoria, compra.subcategoria or None), categoria)
+    if not mudancas:
+        return []
+
+    primeira = compra.parcelas.select_related("fatura").order_by("numero").first()
+    ciclo = Ciclo(primeira.fatura.fechamento, primeira.fatura.vencimento)
+    try:
+        parcelas = gerar_parcelas_em_andamento(
+            compra.cartao.linha, ciclo, valor_parcela_centavos, compra.parcela_inicial, total_parcelas
+        )
+    except ParcelamentoInvalido as erro:
+        raise ValidationError({"valor": str(erro)}) from None
+
+    compra.descricao = descricao.strip()
+    compra.valor_total_centavos = novo_total
+    compra.quantidade_parcelas = total_parcelas
+    compra.categoria = categoria.nome
+    compra.subcategoria = categoria.subcategoria or ""
+    compra.full_clean()
+    compra.save()
+    compra.parcelas.all().delete()
+    Parcela.objects.bulk_create([
+        Parcela(compra=compra, fatura=obter_fatura(compra.cartao, p.ciclo), numero=p.numero,
+                valor_centavos=p.valor_centavos)
         for p in parcelas
     ])
     HistoricoCompra.objects.create(compra=compra, acao="correcao", detalhes=mudancas)

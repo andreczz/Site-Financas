@@ -14,9 +14,9 @@ from django.views.decorators.http import require_http_methods, require_POST
 from nucleo.dinheiro import formatar_brl
 
 from .correcoes import (
-    confirmar_estorno, corrigir_compra, excluir_compra, excluir_estorno, registrar_estorno, total_estornado,
+    confirmar_estorno, corrigir_compra, corrigir_parcelas_em_andamento, excluir_compra, excluir_estorno, registrar_estorno, total_estornado,
 )
-from .forms import CorrigirCompraForm, EstornoForm
+from .forms import CorrigirCompraForm, CorrigirParcelasEmAndamentoForm, EstornoForm
 from .models import Compra, Estorno
 from .servicos import hoje_do_usuario
 from .views import _copiar_erros
@@ -51,6 +51,8 @@ def corrigir(request, pk):
     compra = _compra(request, pk)
     if compra.cancelada_em:
         return redirect("faturas:compra", pk=compra.pk)
+    if compra.em_andamento:
+        return _corrigir_em_andamento(request, compra)
     hoje = hoje_do_usuario(request.user)
     form = CorrigirCompraForm(request.POST or None, usuario=request.user, compra=compra, hoje=hoje)
     if request.method == "POST" and form.is_valid():
@@ -67,6 +69,23 @@ def corrigir(request, pk):
             messages.success(request, "Compra corrigida." if mudancas else "Nada mudou.")
             return redirect("faturas:compra", pk=compra.pk)
     return render(request, "faturas/compra_corrigir.html", {"compra": compra, "form": form})
+
+
+def _corrigir_em_andamento(request, compra):
+    form = CorrigirParcelasEmAndamentoForm(request.POST or None, compra=compra)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        try:
+            mudancas = corrigir_parcelas_em_andamento(
+                request.user, compra, descricao=d["descricao"], valor_parcela_centavos=d["valor_parcela"],
+                total_parcelas=d["total_parcelas"], categoria=d["categoria"],
+            )
+        except ValidationError as erro:
+            _copiar_erros(form, erro)
+        else:
+            messages.success(request, "Compra corrigida." if mudancas else "Nada mudou.")
+            return redirect("faturas:compra", pk=compra.pk)
+    return render(request, "faturas/compra_corrigir.html", {"compra": compra, "form": form, "em_andamento": True})
 
 
 @login_required

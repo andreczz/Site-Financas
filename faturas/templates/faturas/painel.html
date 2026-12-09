@@ -82,11 +82,11 @@
           <header class="conf-topo">
             {% icone "check" "ic ok" %}
             <div><h2>Registrada: {{ c.descricao }}</h2><small>{{ c.categoria }}</small></div>
-            <span class="conf-valor">{{ c.valor_total|brl }}</span>
+            <span class="conf-valor">{% if c.parcela_inicial > 1 %}{{ c.valor_nesta_fatura|brl }}{% else %}{{ c.valor_total|brl }}{% endif %}</span>
           </header>
           <dl>
             {% if c.parcelas > 1 %}
-              <div><dt>Parcelamento</dt><dd>{{ c.parcelas }}x</dd></div>
+              <div><dt>Parcelamento</dt><dd>{% if c.parcela_inicial > 1 %}Da {{ c.parcela_inicial }}ª à {{ c.parcelas }}ª (em andamento){% else %}{{ c.parcelas }}x{% endif %}</dd></div>
               <div><dt>Nesta fatura</dt><dd>{{ c.valor_nesta_fatura|brl }}</dd></div>
               <div><dt>Próximas faturas</dt><dd>{{ c.comprometido_futuro|brl }}</dd></div>
             {% endif %}
@@ -145,7 +145,7 @@
     </div>
     {% if form.texto.errors %}<p class="erro-campo">{{ form.texto.errors.0 }}</p>{% endif %}
     {{ form.fuso }}
-    <p class="dica">Ex.: <kbd>mercado 150</kbd> <kbd>tênis 600 em 3x</kbd> <kbd>pizza 40 ontem</kbd> Uma compra por linha.</p>
+    <p class="dica">Ex.: <kbd>mercado 150</kbd> <kbd>tênis 600 em 3x</kbd> <kbd>pizza 40 ontem</kbd> <kbd>relógio 100 parcela 3/4</kbd> Uma compra por linha.</p>
   </form>
 
   <section aria-labelledby="titulo-lancamentos">

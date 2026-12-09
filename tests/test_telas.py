@@ -160,7 +160,10 @@ def test_cadastrar_cartao_pelo_formulario(cliente_ana, ana):
     assert (c.apelido, c.meta_centavos, c.limite_centavos, c.compras_no_dia_do_fechamento) == (
         "xp-black", 200000, None, "atual"
     )
-    assert "R$ 1.200,00" in cliente_ana.get(resposta["Location"]).content.decode()
+    # Depois do cadastro, oferece cadastrar parcelas em andamento (dá para pular).
+    assert resposta["Location"] == "/fatura/cartoes/parcelas-em-andamento/?cartao=xp-black&novo=1"
+    assert "Pular" in cliente_ana.get(resposta["Location"]).content.decode()
+    assert "R$ 1.200,00" in cliente_ana.get("/fatura/?cartao=xp-black").content.decode()
 
 
 def test_formulario_de_cartao_recusa_dados_invalidos(cliente_ana, ana):

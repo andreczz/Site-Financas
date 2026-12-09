@@ -15,7 +15,8 @@ from django.utils import timezone
 from nucleo.ciclos import Ciclo, ConfigCartao, ConfiguracaoInvalida, Linha, RegraAntiga, enquadrar_compra
 from nucleo.dinheiro import formatar_brl
 from nucleo.interpretador import ErroInterpretacao, interpretar
-from nucleo.parcelas import gerar_parcelas
+from nucleo.categorias import Categoria, categorizar
+from nucleo.parcelas import ParcelamentoInvalido, gerar_parcelas, gerar_parcelas_em_andamento
 
 from .bancos import deduzir_banco, nome_do_banco, textura_padrao
 from .models import (
@@ -304,12 +305,90 @@ def registrar_texto(
                 continue
             else:
                 cartao = padrao
-            resultado.registradas.append(_gravar_compra(cartao, item))
+            if item.parcela_atual:
+                hoje = hoje_do_usuario(usuario, agora)
+                try:
+                    resultado.registradas.append(_gravar_em_andamento(
+                        cartao, hoje, cartao.linha.enquadrar(hoje).ciclo, descricao=item.descricao,
+                        valor_parcela_centavos=item.valor_centavos, parcela_atual=item.parcela_atual,
+                        total_parcelas=item.parcelas, categoria=item.categoria,
+                    ))
+                except ValidationError as erro:
+                    resultado.erros.append(ErroInterpretacao(_linha_de(item), " ".join(erro.messages)))
+            else:
+                resultado.registradas.append(_gravar_compra(cartao, item))
     return resultado
 
 
 def _linha_de(item) -> str:
+    if item.parcela_atual:
+        return f"{item.descricao} {formatar_brl(item.valor_centavos)} parcela {item.parcela_atual}/{item.parcelas}"
     return f"{item.descricao} {formatar_brl(item.valor_centavos)}"
+
+
+# ---------- Parcelas em andamento ----------
+
+@transaction.atomic
+def registrar_parcelas_em_andamento(
+    usuario, cartao: Cartao, *, descricao: str, valor_parcela_centavos: int, parcela_atual: int,
+    total_parcelas: int, hoje: date, na_fatura_fechada: bool = False, categoria: Categoria | None = None,
+) -> CompraRegistrada:
+    """Compra parcelada feita antes de usar o app: grava só as parcelas que ainda faltam.
+
+    A `parcela_atual` aparece na fatura aberta ou, com `na_fatura_fechada`, na que fechou
+    por último (a pessoa pode estar olhando a fatura que fechou e ainda vai pagar).
+    """
+    _garantir_dono(usuario, cartao)
+    linha = cartao.linha
+    ciclo = linha.enquadrar(hoje).ciclo
+    if na_fatura_fechada:
+        ciclo = linha.deslocar(ciclo, -1)
+    descricao = (descricao or "").strip()[:120]
+    if not descricao:
+        raise ValidationError({"descricao": "Faltou a descrição."})
+    return _gravar_em_andamento(
+        cartao, hoje, ciclo, descricao=descricao, valor_parcela_centavos=valor_parcela_centavos,
+        parcela_atual=parcela_atual, total_parcelas=total_parcelas, categoria=categoria or categorizar(descricao),
+    )
+
+
+def _gravar_em_andamento(
+    cartao: Cartao, hoje: date, ciclo: Ciclo, *, descricao: str, valor_parcela_centavos: int,
+    parcela_atual: int, total_parcelas: int, categoria: Categoria,
+) -> CompraRegistrada:
+    try:
+        parcelas = gerar_parcelas_em_andamento(
+            cartao.linha, ciclo, valor_parcela_centavos, parcela_atual, total_parcelas
+        )
+    except ParcelamentoInvalido as erro:
+        raise ValidationError({"parcela_atual": str(erro)}) from None
+
+    primeira_fatura = obter_fatura(cartao, ciclo)
+    total_antes = primeira_fatura.total_centavos()
+    compra = Compra(
+        cartao=cartao,
+        descricao=descricao,
+        valor_total_centavos=valor_parcela_centavos * total_parcelas,
+        quantidade_parcelas=total_parcelas,
+        parcela_inicial=parcela_atual,
+        data_compra=hoje,
+        categoria=categoria.nome,
+        subcategoria=categoria.subcategoria or "",
+    )
+    compra.full_clean()
+    compra.save()
+    Parcela.objects.bulk_create([
+        Parcela(compra=compra, fatura=obter_fatura(cartao, p.ciclo), numero=p.numero, valor_centavos=p.valor_centavos)
+        for p in parcelas
+    ])
+    return CompraRegistrada(
+        compra=compra,
+        fatura=primeira_fatura,
+        valor_nesta_fatura=valor_parcela_centavos,
+        total_fatura_antes=total_antes,
+        total_fatura_depois=primeira_fatura.total_centavos(),
+        comprometido_futuro=valor_parcela_centavos * (len(parcelas) - 1),
+    )
 
 
 def _gravar_compra(cartao: Cartao, item) -> CompraRegistrada:

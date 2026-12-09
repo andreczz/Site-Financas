@@ -172,7 +172,7 @@ class _CamposDoCartao(SemDoisPontos, forms.Form):
 class NovoCartaoForm(_CamposDoCartao):
     saldo_inicial = CampoDinheiro(
         label="Valor atual da fatura",
-        help_text="O que a fatura já tem hoje, antes de você começar a registrar aqui.",
+        help_text="O que a fatura já tem hoje, sem as compras parceladas. Elas você cadastra no passo seguinte.",
     )
 
 
@@ -276,3 +276,74 @@ class EstornoForm(SemDoisPontos, forms.Form):
         else:
             dados["data"] = None
         return dados
+
+
+_NUMERO_PARCELA = {"inputmode": "numeric", "maxlength": "2", "autocomplete": "off"}
+_ERROS_PARCELA = {"required": "Informe a parcela.", "invalid": "Digite só números.",
+                  "min_value": "Use um número a partir de %(limit_value)s.",
+                  "max_value": "Use no máximo %(limit_value)s."}
+
+
+class ParcelasEmAndamentoForm(SemDoisPontos, forms.Form):
+    """Compra parcelada feita antes de usar o app, copiada da fatura do banco (ex.: RELÓGIO 03/04)."""
+
+    cartao = forms.ModelChoiceField(label="Cartão", queryset=Cartao.objects.none(), empty_label=None)
+    descricao = forms.CharField(label="Descrição", max_length=120, widget=forms.TextInput(attrs={"placeholder": "relógio"}))
+    valor_parcela = CampoDinheiro(
+        label="Valor da parcela", required=True,
+        help_text="O valor de uma parcela, como aparece na fatura.",
+    )
+    parcela_atual = forms.IntegerField(
+        label="Parcela desta fatura", min_value=2, max_value=48, error_messages=_ERROS_PARCELA,
+        widget=forms.TextInput(attrs={**_NUMERO_PARCELA, "placeholder": "3"}),
+    )
+    total_parcelas = forms.IntegerField(
+        label="De quantas", min_value=2, max_value=48, error_messages=_ERROS_PARCELA,
+        widget=forms.TextInput(attrs={**_NUMERO_PARCELA, "placeholder": "4"}),
+    )
+    fatura = forms.ChoiceField(
+        label="Em qual fatura você viu essa parcela", widget=forms.RadioSelect, initial="aberta",
+        choices=[
+            ("aberta", "Na fatura aberta, que ainda vai fechar"),
+            ("fechada", "Na fatura que já fechou e ainda não paguei"),
+        ],
+        help_text="Na dúvida, escolha a aberta.",
+    )
+
+    def __init__(self, *args, usuario, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["cartao"].queryset = Cartao.objects.do_usuario(usuario)
+        self.fields["cartao"].label_from_instance = lambda c: f"@{c.apelido}"
+
+    def clean(self):
+        dados = super().clean()
+        atual, total = dados.get("parcela_atual"), dados.get("total_parcelas")
+        if atual and total and atual > total:
+            self.add_error("parcela_atual", "A parcela desta fatura não pode passar do total.")
+        return dados
+
+
+class CorrigirParcelasEmAndamentoForm(SemDoisPontos, forms.Form):
+    descricao = forms.CharField(label="Descrição", max_length=120)
+    valor_parcela = CampoDinheiro(label="Valor da parcela", required=True)
+    total_parcelas = forms.IntegerField(
+        label="Total de parcelas", min_value=2, max_value=48, error_messages=_ERROS_PARCELA,
+        widget=forms.TextInput(attrs=_NUMERO_PARCELA),
+    )
+    categoria = forms.ChoiceField(label="Categoria")
+
+    def __init__(self, *args, compra, **kwargs):
+        kwargs.setdefault("initial", {
+            "descricao": compra.descricao,
+            "valor_parcela": _como_texto(compra.valor_parcela_centavos),
+            "total_parcelas": compra.quantidade_parcelas,
+            "categoria": str(Categoria(compra.categoria, compra.subcategoria or None)),
+        })
+        super().__init__(*args, **kwargs)
+        self.fields["categoria"].choices = [(str(c), str(c)) for c in todas_as_categorias()]
+
+    def clean_categoria(self):
+        categoria = categoria_por_texto(self.cleaned_data["categoria"])
+        if categoria is None:
+            raise forms.ValidationError("Escolha uma categoria da lista.")
+        return categoria

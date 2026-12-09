@@ -7,6 +7,7 @@ Exemplos aceitos (uma compra por linha ou separadas por ';'):
     videogame 600 em 3x
     Mercado 150 ontem
     Restaurante 80 05/12 @nubank
+    relógio 100 parcela 3/4      (parcelas em andamento: valor da parcela)
 
 Esta é a camada de regras (gratuita e local). Quando ela não entende uma
 linha, devolve um erro claro em vez de adivinhar — nunca inventa valores.
@@ -19,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 from .categorias import Categoria, categorizar, normalizar
 from .dinheiro import ValorInvalido, texto_para_centavos
+from .parcelas import PRIMEIRA_PARCELA
 
 FUSO_BRASILIA = ZoneInfo("America/Sao_Paulo")
 TAMANHO_MAXIMO_DESCRICAO = 120
@@ -26,6 +28,10 @@ TAMANHO_MAXIMO_DESCRICAO = 120
 _RE_CARTAO = re.compile(r"(?<!\w)@([\w-]{1,30})", re.UNICODE)
 _RE_DATA = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{2}|\d{4}))?(?![\d/])")
 _RE_DATA_RELATIVA = re.compile(r"(?<!\w)(anteontem|ontem|hoje)(?!\w)", re.IGNORECASE)
+# "parcela 3/4" ou "parcela 3 de 4": compra parcelada que começou antes de usar o app.
+_RE_PARCELA_EM_ANDAMENTO = re.compile(
+    r"(?<!\w)parcelas?\s+(\d{1,2})\s*(?:/|de)\s*(\d{1,2})(?![\w/])", re.IGNORECASE
+)
 _RE_PARCELAS = re.compile(
     r"(?<!\w)(?:em\s+)?(\d{1,2})\s*(?:x|vezes|parcelas)(?!\w)", re.IGNORECASE
 )
@@ -48,6 +54,8 @@ class CompraInterpretada:
     data_compra: date
     categoria: Categoria
     apelido_cartao: str | None
+    # Parcelas em andamento: qual parcela aparece na fatura aberta. Aí o valor é o da parcela.
+    parcela_atual: int | None = None
 
 
 @dataclass(frozen=True)
@@ -73,7 +81,7 @@ class ResultadoInterpretacao:
         for i, c in enumerate(self.compras):
             chave = (
                 normalizar(c.descricao), c.valor_centavos, c.data_compra,
-                c.parcelas, c.apelido_cartao,
+                c.parcelas, c.apelido_cartao, c.parcela_atual,
             )
             grupos.setdefault(chave, []).append(i)
         return [posicoes for posicoes in grupos.values() if len(posicoes) > 1]
@@ -127,13 +135,28 @@ def interpretar_linha(linha: str, hoje: date) -> CompraInterpretada:
         apelido = m.group(1).lower()
         texto = texto[: m.start()] + texto[m.end() :]
 
+    parcela_atual = None
+    m = _RE_PARCELA_EM_ANDAMENTO.search(texto)
+    if m:
+        parcela_atual, parcelas = int(m.group(1)), int(m.group(2))
+        texto = texto[: m.start()] + texto[m.end() :]
+        if parcela_atual == 1:
+            raise ValueError(PRIMEIRA_PARCELA)
+        if parcelas < 2 or not 1 <= parcela_atual <= parcelas:
+            raise ValueError("Use parcela atual de total, como 'parcela 3/4'.")
+        if _RE_PARCELAS.search(texto):
+            raise ValueError("Use 'parcela 3/4' ou 'em 4x', não os dois.")
+        if _RE_DATA.search(texto) or _RE_DATA_RELATIVA.search(texto):
+            raise ValueError("Parcelas em andamento não levam data: a parcela informada entra na fatura aberta.")
+
     data_compra, texto = _extrair_data(texto, hoje)
 
-    parcelas = 1
-    m = _RE_PARCELAS.search(texto)
-    if m:
-        parcelas = int(m.group(1))
-        texto = texto[: m.start()] + texto[m.end() :]
+    if parcela_atual is None:
+        parcelas = 1
+        m = _RE_PARCELAS.search(texto)
+        if m:
+            parcelas = int(m.group(1))
+            texto = texto[: m.start()] + texto[m.end() :]
 
     valores = list(_RE_VALOR.finditer(texto))
     if not valores:
@@ -161,6 +184,7 @@ def interpretar_linha(linha: str, hoje: date) -> CompraInterpretada:
         data_compra=data_compra,
         categoria=categorizar(descricao),
         apelido_cartao=apelido,
+        parcela_atual=parcela_atual,
     )
 
 

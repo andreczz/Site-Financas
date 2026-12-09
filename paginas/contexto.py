@@ -1,6 +1,6 @@
 """Indica qual item do menu inferior está ativo e para onde vai o "Voltar" das telas de conta."""
 
-CARTOES = {"cartoes", "novo_cartao", "editar_cartao"}
+CARTOES = {"cartoes", "novo_cartao", "editar_cartao", "parcelas_em_andamento"}
 
 
 def menu(request):

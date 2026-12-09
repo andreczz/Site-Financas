@@ -27,6 +27,7 @@
       </section>
     {% endfor %}
     <a class="btn btn-cheio" href="{% url 'faturas:novo_cartao' %}">{% icone "mais" %}Cadastrar cartão</a>
+    <a class="btn btn-contorno" href="{% url 'faturas:parcelas_em_andamento' %}">{% icone "camadas" %}Parcelas em andamento</a>
   {% else %}
     <section class="vazio">
       <span class="cat">{% icone "cartoes" %}</span>

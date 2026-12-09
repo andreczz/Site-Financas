@@ -6,6 +6,7 @@ from datetime import date
 from .ciclos import Ciclo, ConfigCartao, ciclo_posterior, enquadrar_compra
 
 MAX_PARCELAS = 48
+PRIMEIRA_PARCELA = "Se é a 1ª parcela, registre como compra nova, com o valor total (ex.: relógio 400 em 4x)."
 
 
 class ParcelamentoInvalido(ValueError):
@@ -46,4 +47,31 @@ def gerar_parcelas(
             ciclo=ciclo_posterior(cfg, primeiro_ciclo, i),
         )
         for i, valor in enumerate(valores)
+    ]
+
+
+def gerar_parcelas_em_andamento(
+    cfg: "ConfigCartao", ciclo_atual: Ciclo, valor_parcela_centavos: int, parcela_atual: int, total_parcelas: int
+) -> list[Parcela]:
+    """Compra parcelada feita antes de a pessoa usar o app.
+
+    Ela informa o valor da parcela e qual parcela aparece em `ciclo_atual` (ex.: 3 de 4).
+    Só as parcelas daqui para a frente são geradas: as anteriores já foram pagas.
+    """
+    if not 2 <= total_parcelas <= MAX_PARCELAS:
+        raise ParcelamentoInvalido(f"O total de parcelas deve estar entre 2 e {MAX_PARCELAS}.")
+    if parcela_atual > total_parcelas:
+        raise ParcelamentoInvalido("A parcela desta fatura não pode passar do total de parcelas.")
+    if parcela_atual < 2:
+        raise ParcelamentoInvalido(PRIMEIRA_PARCELA)
+    if valor_parcela_centavos < 1:
+        raise ParcelamentoInvalido("Informe o valor da parcela.")
+    return [
+        Parcela(
+            numero=numero,
+            total_parcelas=total_parcelas,
+            valor_centavos=valor_parcela_centavos,
+            ciclo=ciclo_posterior(cfg, ciclo_atual, numero - parcela_atual),
+        )
+        for numero in range(parcela_atual, total_parcelas + 1)
     ]

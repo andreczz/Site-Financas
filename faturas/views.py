@@ -19,13 +19,14 @@ from nucleo.ciclos import ConfigCartao, ConfiguracaoInvalida, ciclo_posterior, e
 
 from .correcoes import alerta_de_meta
 from .bancos import BANCOS, CORES_CLARAS, ESCOLHAS_BANCO
-from .forms import NovoCartaoForm, PersonalizarCartaoForm, RegistrarForm
+from .forms import NovoCartaoForm, ParcelasEmAndamentoForm, PersonalizarCartaoForm, RegistrarForm
 from .models import Cartao, Estorno, Fatura, Parcela
 from .saldos import saldo_da_fatura
 from .servicos import (
-    cadastrar_cartao, definir_cartao_padrao, hoje_do_usuario, personalizar_cartao, registrar_texto,
-    simular_troca,
+    cadastrar_cartao, definir_cartao_padrao, hoje_do_usuario, personalizar_cartao,
+    registrar_parcelas_em_andamento, registrar_texto, simular_troca,
 )
+from nucleo.dinheiro import formatar_brl
 
 SESSAO_ULTIMO_CARTAO = "ultimo_cartao_id"
 SESSAO_ULTIMO_REGISTRO = "ultimo_registro"
@@ -182,6 +183,7 @@ def _resumo(r) -> dict:
         "data": compra.data_compra.strftime("%d/%m/%Y"),
         "valor_total": compra.valor_total_centavos,
         "parcelas": compra.quantidade_parcelas,
+        "parcela_inicial": compra.parcela_inicial,
         "valor_nesta_fatura": r.valor_nesta_fatura,
         "comprometido_futuro": r.comprometido_futuro,
         "fatura": r.fatura.vencimento.strftime("%m/%Y"),
@@ -223,9 +225,53 @@ def novo_cartao(request):
             _copiar_erros(form, erro)
         else:
             messages.success(request, f"Cartão @{cartao.apelido} cadastrado.")
-            return redirect(f"{reverse('faturas:painel')}?cartao={cartao.apelido}")
+            return redirect(f"{reverse('faturas:parcelas_em_andamento')}?cartao={cartao.apelido}&novo=1")
     return render(request, "faturas/cartao_form.html", {
         "form": form, "titulo": "Novo cartão", "previa": _previa_do_formulario(form), **_dados_visuais(),
+    })
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def parcelas_em_andamento(request):
+    """Compras parceladas feitas antes de usar o app: só as parcelas que ainda faltam entram."""
+    cartoes = list(Cartao.objects.do_usuario(request.user))
+    if not cartoes:
+        return redirect("faturas:novo_cartao")
+    escolhido = _cartao_escolhido(request, cartoes)
+    form = ParcelasEmAndamentoForm(request.POST or None, usuario=request.user, initial={"cartao": escolhido})
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        try:
+            r = registrar_parcelas_em_andamento(
+                request.user, d["cartao"], descricao=d["descricao"], valor_parcela_centavos=d["valor_parcela"],
+                parcela_atual=d["parcela_atual"], total_parcelas=d["total_parcelas"],
+                hoje=hoje_do_usuario(request.user), na_fatura_fechada=d["fatura"] == "fechada",
+            )
+        except ValidationError as erro:
+            _copiar_erros(form, erro)
+        else:
+            c = r.compra
+            faltam = c.quantidade_parcelas - c.parcela_inicial + 1
+            messages.success(request, (
+                f"{c.descricao}: {faltam} parcela{'s' if faltam > 1 else ''} de "
+                f"{formatar_brl(c.valor_parcela_centavos)} cadastrada{'s' if faltam > 1 else ''}, "
+                f"da {c.parcela_inicial}ª à {c.quantidade_parcelas}ª."
+            ))
+            return redirect(f"{reverse('faturas:parcelas_em_andamento')}?cartao={c.cartao.apelido}")
+    cadastradas = (
+        Parcela.objects.filter(compra__cartao__usuario=request.user, compra__parcela_inicial__gt=1,
+                               compra__cancelada_em__isnull=True)
+        .select_related("compra", "compra__cartao", "fatura").order_by("compra_id", "numero")
+    )
+    compras = {}
+    for p in cadastradas:
+        compras.setdefault(p.compra, []).append(p)
+    return render(request, "faturas/parcelas_em_andamento.html", {
+        "form": form,
+        "novo": request.GET.get("novo") == "1",
+        "escolhido": escolhido,
+        "em_andamento": [{"compra": c, "ultima": ps[-1], "faltam": len(ps)} for c, ps in compras.items()],
     })
 
 

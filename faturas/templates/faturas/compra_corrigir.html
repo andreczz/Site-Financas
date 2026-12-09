@@ -11,6 +11,12 @@
     {% if form.non_field_errors %}<div class="erros">{% for e in form.non_field_errors %}<p>{{ e }}</p>{% endfor %}</div>{% endif %}
     <section class="grupo">
       {% include "faturas/partes/campo.html" with campo=form.descricao %}
+      {% if em_andamento %}
+      <div class="dupla">
+        {% include "faturas/partes/campo.html" with campo=form.valor_parcela antes="R$" %}
+        {% include "faturas/partes/campo.html" with campo=form.total_parcelas %}
+      </div>
+      {% else %}
       <div class="dupla">
         {% include "faturas/partes/campo.html" with campo=form.valor antes="R$" %}
         {% include "faturas/partes/campo.html" with campo=form.quantidade_parcelas %}
@@ -19,8 +25,10 @@
         {% include "faturas/partes/campo.html" with campo=form.data_compra %}
         {% include "faturas/partes/campo.html" with campo=form.cartao %}
       </div>
+      {% endif %}
       {% include "faturas/partes/campo.html" with campo=form.categoria %}
     </section>
+    {% if em_andamento %}<p class="dica">Cadastrada a partir da parcela {{ compra.parcela_inicial }}. Para trocar o cartão ou essa parcela, exclua e cadastre de novo.</p>{% endif %}
     <p class="dica">As parcelas são refeitas com os dados novos. O que mudou fica no histórico da compra.</p>
     <div class="acoes-form">
       <button type="submit" class="btn-cheio">Salvar correção</button>
