@@ -26,7 +26,7 @@
       <fieldset class="campo{% if form.fatura.errors %} com-erro{% endif %}" data-pergunta-fatura{% if not fechada_atual %} hidden{% endif %}>
         <legend>{{ form.fatura.label }}</legend>
         {% for opcao in form.fatura %}
-          <label class="opcao">{{ opcao.tag }}<span>Fatura que vence em <strong data-vencimento="{{ opcao.data.value }}">{% if opcao.data.value == "fechada" %}{{ fechada_atual.vencimento|date:"d/m" }}{% else %}{{ aberta_atual.vencimento|date:"d/m" }}{% endif %}</strong> ({% if opcao.data.value == "fechada" %}já fechou{% else %}aberta{% endif %})</span></label>
+          <label class="opcao">{{ opcao.tag }}<span><strong data-vencimento="{{ opcao.data.value }}">{% if opcao.data.value == "fechada" %}{{ fechada_atual.vencimento|date:"d/m" }}{% else %}{{ aberta_atual.vencimento|date:"d/m" }}{% endif %}</strong> (fatura {% if opcao.data.value == "fechada" %}fechada{% else %}aberta{% endif %})</span></label>
         {% endfor %}
         <p class="dica">{{ form.fatura.help_text }}</p>
         {% for erro in form.fatura.errors %}<p class="erro-campo">{{ erro }}</p>{% endfor %}

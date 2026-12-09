@@ -304,7 +304,8 @@ def test_com_fatura_fechada_por_pagar_pergunta_com_as_datas(cliente, ana, xp, mo
     url = "/fatura/cartoes/parcelas-em-andamento/?cartao=nubank"
     pagina = cliente.get(url).content.decode()
     assert "data-pergunta-fatura hidden" not in pagina
-    assert "10/12</strong> (já fechou)" in pagina and "10/01</strong> (aberta)" in pagina
+    assert "Qual o vencimento da fatura onde você viu essa parcela?" in pagina
+    assert "10/12</strong> (fatura fechada)" in pagina and "10/01</strong> (fatura aberta)" in pagina
 
     dados = {"cartao": nu.pk, "descricao": "PlayStation", "valor_parcela": "1000", "parcela_atual": "2", "total_parcelas": "5"}
     sem_escolha = cliente.post(url, dados)

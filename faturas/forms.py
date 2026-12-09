@@ -307,7 +307,7 @@ class ParcelasEmAndamentoForm(SemDoisPontos, forms.Form):
     # Só é perguntado quando o cartão tem uma fatura que já fechou e ainda não venceu:
     # aí a parcela pode estar nela ou na aberta (um mês de diferença).
     fatura = forms.ChoiceField(
-        label="Em qual fatura você viu essa parcela", widget=forms.RadioSelect, required=False,
+        label="Qual o vencimento da fatura onde você viu essa parcela?", widget=forms.RadioSelect, required=False,
         choices=[("fechada", "fechada"), ("aberta", "aberta")],
         help_text="Confira a data de vencimento no app do banco.",
     )
