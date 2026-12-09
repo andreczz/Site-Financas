@@ -269,6 +269,9 @@ class Parcela(models.Model):
     fatura = models.ForeignKey(Fatura, on_delete=models.PROTECT, related_name="parcelas")
     numero = models.PositiveSmallIntegerField()
     valor_centavos = models.BigIntegerField()
+    # Parcelas em andamento: quanto desta parcela já estava no valor inicial da fatura e foi
+    # separado dele. Volta para o valor inicial se a parcela for apagada.
+    separado_do_saldo_centavos = models.BigIntegerField(default=0)
 
     class Meta:
         ordering = ["compra", "numero"]

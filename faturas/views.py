@@ -5,6 +5,7 @@ Um id de outra pessoa resulta em 404, sem revelar que o cartão existe.
 """
 
 from datetime import date
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -157,6 +158,7 @@ def registrar(request):
     resultado = registrar_texto(
         usuario, form.cleaned_data["texto"],
         cartao_padrao=cartao, confirmar_duplicadas=form.cleaned_data["confirmar"],
+        confirmar_antigas=form.cleaned_data["confirmar_antigas"],
     )
 
     # Guarda o resumo na sessão e redireciona: recarregar a página não registra de novo.
@@ -164,6 +166,7 @@ def registrar(request):
         "compras": [_resumo(r) for r in resultado.registradas],
         "erros": [{"linha": e.linha, "motivo": e.motivo} for e in resultado.erros],
         "duplicadas": resultado.duplicadas,
+        "antigas": [_antiga(a) for a in resultado.antigas],
         "texto_pendente": form.cleaned_data["texto"] if resultado.precisa_confirmar else "",
     }
     # Se tudo caiu em outro cartão (via @apelido), mostra a fatura desse cartão.
@@ -171,6 +174,14 @@ def registrar(request):
     destino = usados.pop() if len(usados) == 1 else cartao
     request.session[SESSAO_ULTIMO_CARTAO] = destino.pk
     return redirect(f"{reverse('faturas:painel')}?cartao={destino.apelido}")
+
+
+def _antiga(a) -> dict:
+    """Compra de antes do cadastro do cartão, com o link para cadastrá-la como parcela em andamento."""
+    dados = {"cartao": a.cartao, "descricao": a.descricao}
+    if a.parcelas > 1:
+        dados.update(total_parcelas=a.parcelas, valor_parcela=formatar_brl(a.valor_parcela_centavos).replace("R$ ", ""))
+    return {"linha": a.linha, "link": f"{reverse('faturas:parcelas_em_andamento')}?{urlencode(dados)}"}
 
 
 def _resumo(r) -> dict:
@@ -184,6 +195,7 @@ def _resumo(r) -> dict:
         "valor_total": compra.valor_total_centavos,
         "parcelas": compra.quantidade_parcelas,
         "parcela_inicial": compra.parcela_inicial,
+        "separado_do_saldo": r.separado_do_saldo,
         "valor_nesta_fatura": r.valor_nesta_fatura,
         "comprometido_futuro": r.comprometido_futuro,
         "fatura": r.fatura.vencimento.strftime("%m/%Y"),
@@ -239,7 +251,11 @@ def parcelas_em_andamento(request):
     if not cartoes:
         return redirect("faturas:novo_cartao")
     escolhido = _cartao_escolhido(request, cartoes)
-    form = ParcelasEmAndamentoForm(request.POST or None, usuario=request.user, initial={"cartao": escolhido})
+    inicial = {"cartao": escolhido}
+    for campo in ("descricao", "valor_parcela", "total_parcelas"):  # vindo do aviso de compra antiga
+        if request.GET.get(campo):
+            inicial[campo] = request.GET[campo][:120]
+    form = ParcelasEmAndamentoForm(request.POST or None, usuario=request.user, initial=inicial)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
         try:
@@ -257,6 +273,9 @@ def parcelas_em_andamento(request):
                 f"{c.descricao}: {faltam} parcela{'s' if faltam > 1 else ''} de "
                 f"{formatar_brl(c.valor_parcela_centavos)} cadastrada{'s' if faltam > 1 else ''}, "
                 f"da {c.parcela_inicial}ª à {c.quantidade_parcelas}ª."
+                + (f" {formatar_brl(r.separado_do_saldo)} já estavam no valor atual da fatura "
+                   f"e foram separados, para não contar duas vezes."
+                   if r.separado_do_saldo else "")
             ))
             return redirect(f"{reverse('faturas:parcelas_em_andamento')}?cartao={c.cartao.apelido}")
     cadastradas = (

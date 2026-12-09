@@ -150,6 +150,9 @@ kbd {
 .alerta p + p, .alerta p + ul, .alerta ul + form { margin-top: 6px; }
 .alerta ul { padding-left: 1.1rem; }
 .alerta-acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.alerta ul.antigas { list-style: none; padding-left: 0; display: grid; gap: 10px; margin-top: 10px; }
+.alerta ul.antigas li { display: grid; gap: 6px; font-weight: 600; }
+.alerta ul.antigas .btn { justify-self: start; }
 
 .erros {
   padding: 12px 14px; margin: 0 0 16px; border-radius: 12px;

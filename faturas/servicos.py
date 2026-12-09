@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from nucleo.ciclos import Ciclo, ConfigCartao, ConfiguracaoInvalida, Linha, RegraAntiga, enquadrar_compra
@@ -227,6 +228,22 @@ class CompraRegistrada:
     total_fatura_antes: int
     total_fatura_depois: int
     comprometido_futuro: int      # soma das parcelas seguintes
+    separado_do_saldo: int = 0    # parcelas em andamento: quanto já estava no valor inicial da fatura
+
+
+@dataclass(frozen=True)
+class CompraAntiga:
+    """Compra com data de antes do cadastro do cartão (a tela pergunta o que fazer)."""
+
+    linha: str
+    descricao: str
+    cartao: str
+    parcelas: int
+    valor_parcela_centavos: int
+
+
+def _dia_do_cadastro(usuario, cartao: Cartao) -> date:
+    return hoje_do_usuario(usuario, cartao.criado_em)
 
 
 @dataclass
@@ -235,10 +252,12 @@ class ResultadoRegistro:
     erros: list[ErroInterpretacao] = field(default_factory=list)
     # Compras repetidas na mesma mensagem: nada foi gravado; a tela pede confirmação.
     duplicadas: list[list[str]] = field(default_factory=list)
+    # Compras de antes do cadastro do cartão: nada foi gravado; a tela pergunta o que fazer.
+    antigas: list[CompraAntiga] = field(default_factory=list)
 
     @property
     def precisa_confirmar(self) -> bool:
-        return bool(self.duplicadas)
+        return bool(self.duplicadas or self.antigas)
 
 
 def registrar_texto(
@@ -247,6 +266,7 @@ def registrar_texto(
     *,
     cartao_padrao: Cartao | None = None,
     confirmar_duplicadas: bool = False,
+    confirmar_antigas: bool = False,
     agora: datetime | None = None,
 ) -> ResultadoRegistro:
     """Interpreta o texto e grava as compras.
@@ -289,24 +309,42 @@ def registrar_texto(
         (c for c in cartoes.values() if c.padrao), None
     )
 
-    with transaction.atomic():
-        for item in interpretado.compras:
-            if item.apelido_cartao:
-                cartao = cartoes.get(normalizar_apelido(item.apelido_cartao))
-                if cartao is None:
-                    resultado.erros.append(ErroInterpretacao(
-                        _linha_de(item), f"Não encontrei o cartão @{item.apelido_cartao}."
-                    ))
-                    continue
-            elif padrao is None:
+    a_gravar = []
+    for item in interpretado.compras:
+        if item.apelido_cartao:
+            cartao = cartoes.get(normalizar_apelido(item.apelido_cartao))
+            if cartao is None:
                 resultado.erros.append(ErroInterpretacao(
-                    _linha_de(item), "Cadastre um cartão antes de registrar compras."
+                    _linha_de(item), f"Não encontrei o cartão @{item.apelido_cartao}."
                 ))
                 continue
-            else:
-                cartao = padrao
+        elif padrao is None:
+            resultado.erros.append(ErroInterpretacao(
+                _linha_de(item), "Cadastre um cartão antes de registrar compras."
+            ))
+            continue
+        else:
+            cartao = padrao
+        a_gravar.append((item, cartao))
+
+    # Compra de antes do cadastro do cartão: pode já estar no valor atual da fatura.
+    # Nada é gravado até a pessoa dizer se é parcela em andamento ou compra nova.
+    hoje = hoje_do_usuario(usuario, agora)
+    resultado.antigas = [
+        CompraAntiga(
+            linha=_linha_de(item), descricao=item.descricao, cartao=cartao.apelido,
+            parcelas=item.parcelas, valor_parcela_centavos=item.valor_centavos // item.parcelas,
+        )
+        for item, cartao in a_gravar
+        if not item.parcela_atual and item.data_compra < min(_dia_do_cadastro(usuario, cartao), hoje)
+    ]
+    if resultado.antigas and not confirmar_antigas:
+        return resultado
+    resultado.antigas = []
+
+    with transaction.atomic():
+        for item, cartao in a_gravar:
             if item.parcela_atual:
-                hoje = hoje_do_usuario(usuario, agora)
                 try:
                     resultado.registradas.append(_gravar_em_andamento(
                         cartao, hoje, cartao.linha.enquadrar(hoje).ciclo, descricao=item.descricao,
@@ -323,6 +361,8 @@ def registrar_texto(
 def _linha_de(item) -> str:
     if item.parcela_atual:
         return f"{item.descricao} {formatar_brl(item.valor_centavos)} parcela {item.parcela_atual}/{item.parcelas}"
+    if item.parcelas > 1:
+        return f"{item.descricao} {formatar_brl(item.valor_centavos)} em {item.parcelas}x"
     return f"{item.descricao} {formatar_brl(item.valor_centavos)}"
 
 
@@ -377,7 +417,7 @@ def _gravar_em_andamento(
     )
     compra.full_clean()
     compra.save()
-    Parcela.objects.bulk_create([
+    separado = criar_parcelas_separando_do_saldo(compra, [
         Parcela(compra=compra, fatura=obter_fatura(cartao, p.ciclo), numero=p.numero, valor_centavos=p.valor_centavos)
         for p in parcelas
     ])
@@ -388,7 +428,34 @@ def _gravar_em_andamento(
         total_fatura_antes=total_antes,
         total_fatura_depois=primeira_fatura.total_centavos(),
         comprometido_futuro=valor_parcela_centavos * (len(parcelas) - 1),
+        separado_do_saldo=separado,
     )
+
+
+def criar_parcelas_separando_do_saldo(compra: Compra, parcelas: list[Parcela]) -> int:
+    """Grava parcelas de uma compra em andamento. Se a fatura tem valor inicial (o "valor atual"
+    informado no cadastro do cartão), a parcela já estava nele: separa para não contar em dobro.
+    Devolve quanto foi separado no total."""
+    total = 0
+    for parcela in parcelas:
+        fatura = Fatura.objects.select_for_update().get(pk=parcela.fatura.pk)
+        separar = min(fatura.saldo_inicial_centavos, parcela.valor_centavos)
+        if separar:
+            fatura.saldo_inicial_centavos -= separar
+            fatura.save(update_fields=["saldo_inicial_centavos"])
+            parcela.separado_do_saldo_centavos = separar
+            total += separar
+    Parcela.objects.bulk_create(parcelas)
+    return total
+
+
+def apagar_parcelas(compra: Compra) -> None:
+    """Apaga as parcelas da compra, devolvendo ao valor inicial da fatura o que foi separado dele."""
+    for parcela in compra.parcelas.filter(separado_do_saldo_centavos__gt=0):
+        Fatura.objects.filter(pk=parcela.fatura_id).update(
+            saldo_inicial_centavos=F("saldo_inicial_centavos") + parcela.separado_do_saldo_centavos
+        )
+    compra.parcelas.all().delete()
 
 
 def _gravar_compra(cartao: Cartao, item) -> CompraRegistrada:

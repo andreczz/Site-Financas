@@ -77,6 +77,28 @@
         </div>
       {% endif %}
 
+      {% if registro.antigas and not registro.duplicadas %}
+        <div class="alerta">
+          {% icone "alerta" %}
+          <div>
+            <p><strong>{% if registro.antigas|length == 1 %}Essa compra é{% else %}Essas compras são{% endif %} de antes de você começar a usar o app.</strong> Já {% if registro.antigas|length == 1 %}está{% else %}estão{% endif %} no valor atual da fatura? Nada foi registrado ainda.</p>
+            <ul class="antigas">
+              {% for a in registro.antigas %}
+                <li>{{ a.linha }} <a class="btn btn-cheio" href="{{ a.link }}">Sim, cadastrar como parcela em andamento</a></li>
+              {% endfor %}
+            </ul>
+            <form method="post" action="{% url 'faturas:registrar' %}" class="alerta-acoes">
+              {% csrf_token %}
+              <input type="hidden" name="texto" value="{{ registro.texto_pendente }}">
+              <input type="hidden" name="cartao" value="{{ cartao.pk }}">
+              <input type="hidden" name="confirmar" value="on">
+              <input type="hidden" name="confirmar_antigas" value="on">
+              <button type="submit" class="btn-contorno">Não, registrar como compra nova</button>
+            </form>
+          </div>
+        </div>
+      {% endif %}
+
       {% for c in registro.compras %}
         <article class="confirmacao">
           <header class="conf-topo">
@@ -96,6 +118,7 @@
             {% if c.meta %}
               <div><dt>Meta</dt><dd>{{ c.meta_percentual }}% usado{% if c.meta_disponivel >= 0 %}, restam {{ c.meta_disponivel|brl }}{% endif %}</dd></div>
             {% endif %}
+            {% if c.separado_do_saldo %}<div><dt>Já estava no valor atual</dt><dd>{{ c.separado_do_saldo|brl }}</dd></div>{% endif %}
             {% if c.data != hoje|date:"d/m/Y" %}<div><dt>Data</dt><dd>{{ c.data }}</dd></div>{% endif %}
           </dl>
           {% if c.alerta %}<p class="alerta-meta {{ c.alerta.nivel }}">{% icone "alerta" %}<span>{{ c.alerta.texto }}</span></p>{% endif %}

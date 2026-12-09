@@ -54,6 +54,7 @@ class RegistrarForm(forms.Form):
     cartao = forms.ModelChoiceField(queryset=Cartao.objects.none(), empty_label=None)
     fuso = forms.CharField(required=False, max_length=64, widget=forms.HiddenInput)
     confirmar = forms.BooleanField(required=False, widget=forms.HiddenInput)
+    confirmar_antigas = forms.BooleanField(required=False, widget=forms.HiddenInput)
 
     def __init__(self, *args, usuario, **kwargs):
         super().__init__(*args, **kwargs)
@@ -172,7 +173,7 @@ class _CamposDoCartao(SemDoisPontos, forms.Form):
 class NovoCartaoForm(_CamposDoCartao):
     saldo_inicial = CampoDinheiro(
         label="Valor atual da fatura",
-        help_text="O que a fatura já tem hoje, sem as compras parceladas. Elas você cadastra no passo seguinte.",
+        help_text="O total que a fatura já tem hoje, como aparece no banco.",
     )
 
 

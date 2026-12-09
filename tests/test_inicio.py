@@ -44,7 +44,7 @@ def test_resumo_soma_faturas_abertas_e_parcelas_futuras(ana):
 
 def test_fatura_fechada_ainda_nao_paga_aparece_nos_vencimentos(ana):
     nu = cadastrar_cartao(ana, apelido="nubank", instituicao="Nubank", dia_fechamento=3, dia_vencimento=10)
-    registrar_texto(ana, "mercado 100 01/12", cartao_padrao=nu, agora=AGORA)  # fechou 03/12, vence 10/12
+    registrar_texto(ana, "mercado 100 01/12", cartao_padrao=nu, agora=AGORA, confirmar_antigas=True)  # fechou 03/12, vence 10/12
     r = resumo_inicio(ana, HOJE)
     assert [(v.data, v.fechada, v.total) for v in r.vencimentos] == [
         (date(2026, 12, 10), True, 10000), (date(2027, 1, 10), False, 0),

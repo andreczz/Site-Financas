@@ -190,3 +190,95 @@ def test_tela_da_compra_e_correcao(cliente, ana, xp):
 @pytestmark_db
 def test_cartoes_tem_o_botao(cliente, xp):
     assert "/fatura/cartoes/parcelas-em-andamento/" in cliente.get("/fatura/cartoes/").content.decode()
+
+
+# ---------- Valor atual da fatura não conta em dobro ----------
+
+@pytest.fixture
+def xp_com_valor(ana):
+    """Cartão cadastrado com 'valor atual da fatura' de R$ 1.200, que já inclui a parcela do relógio."""
+    return cadastrar_cartao(ana, apelido="xp", instituicao="XP", dia_fechamento=25, dia_vencimento=1,
+                            saldo_inicial_centavos=1200_00, saldo_inicial_referencia=HOJE)
+
+
+def _janeiro(xp):
+    return Fatura.objects.get(cartao=xp, vencimento=JAN)
+
+
+@pytestmark_db
+def test_parcela_sai_do_valor_atual_e_o_total_nao_muda(ana, xp_com_valor):
+    r = registrar_parcelas_em_andamento(ana, xp_com_valor, descricao="relógio", valor_parcela_centavos=100_00,
+                                        parcela_atual=3, total_parcelas=4, hoje=HOJE)
+    assert r.separado_do_saldo == 100_00
+    jan = _janeiro(xp_com_valor)
+    assert (jan.saldo_inicial_centavos, jan.total_centavos()) == (1100_00, 1200_00)
+    # Fevereiro não tinha valor informado: a parcela 4 só soma.
+    assert Fatura.objects.get(cartao=xp_com_valor, vencimento=date(2027, 2, 1)).total_centavos() == 100_00
+
+
+@pytestmark_db
+def test_excluir_devolve_ao_valor_atual(ana, xp_com_valor):
+    compra = _relogio(ana, xp_com_valor)
+    excluir_compra(ana, compra)
+    jan = _janeiro(xp_com_valor)
+    assert (jan.saldo_inicial_centavos, jan.total_centavos()) == (1200_00, 1200_00)
+
+
+@pytestmark_db
+def test_corrigir_refaz_a_separacao(ana, xp_com_valor):
+    compra = _relogio(ana, xp_com_valor)
+    corrigir_parcelas_em_andamento(ana, compra, descricao="relógio", valor_parcela_centavos=150_00,
+                                   total_parcelas=4, categoria=Categoria("Roupas e acessórios"))
+    jan = _janeiro(xp_com_valor)
+    assert (jan.saldo_inicial_centavos, jan.total_centavos()) == (1050_00, 1200_00)
+
+
+@pytestmark_db
+def test_parcela_maior_que_o_valor_atual_separa_so_o_que_tem(ana, ):
+    xp = cadastrar_cartao(ana, apelido="xp", instituicao="XP", dia_fechamento=25, dia_vencimento=1,
+                          saldo_inicial_centavos=60_00, saldo_inicial_referencia=HOJE)
+    r = registrar_parcelas_em_andamento(ana, xp, descricao="relógio", valor_parcela_centavos=100_00,
+                                        parcela_atual=3, total_parcelas=4, hoje=HOJE)
+    assert r.separado_do_saldo == 60_00
+    assert (_janeiro(xp).saldo_inicial_centavos, _janeiro(xp).total_centavos()) == (0, 100_00)
+
+
+@pytestmark_db
+def test_compra_nova_soma_ao_valor_atual(ana, xp_com_valor):
+    registrar_texto(ana, "relógio 400 em 4x", cartao_padrao=xp_com_valor, agora=AGORA)
+    assert _janeiro(xp_com_valor).total_centavos() == 1300_00
+
+
+# ---------- Aviso de compra de antes do cadastro ----------
+
+@pytestmark_db
+def test_compra_antiga_pergunta_antes_de_gravar(ana, xp):
+    r = registrar_texto(ana, "relógio 400 em 4x 15/10", cartao_padrao=xp)
+    assert r.precisa_confirmar and not r.registradas and not Compra.objects.exists()
+    assert (r.antigas[0].descricao, r.antigas[0].parcelas, r.antigas[0].valor_parcela_centavos) == ("relógio", 4, 100_00)
+
+    r = registrar_texto(ana, "relógio 400 em 4x 15/10", cartao_padrao=xp, confirmar_antigas=True)
+    assert len(r.registradas) == 1
+
+
+@pytestmark_db
+def test_compra_de_hoje_ou_parcela_em_andamento_nao_perguntam(ana, xp):
+    assert registrar_texto(ana, "pizza 40", cartao_padrao=xp).registradas
+    assert registrar_texto(ana, "relógio 100 parcela 3/4", cartao_padrao=xp).registradas
+
+
+@pytestmark_db
+def test_tela_do_aviso_e_link_preenchido(cliente, xp):
+    cliente.post("/fatura/registrar/", {"texto": "relógio 400 em 4x 15/10", "cartao": xp.pk, "fuso": ""})
+    pagina = cliente.get("/fatura/?cartao=xp").content.decode()
+    assert "de antes de você começar a usar o app" in pagina
+    assert "Não, registrar como compra nova" in pagina
+    link = pagina.split('href="/fatura/cartoes/parcelas-em-andamento/?')[1].split('"')[0].replace("&amp;", "&")
+    form = cliente.get("/fatura/cartoes/parcelas-em-andamento/?" + link).content.decode()
+    assert 'value="relógio"' in form and 'value="100,00"' in form and 'value="4"' in form
+    assert not Compra.objects.exists()
+
+    resposta = cliente.post("/fatura/registrar/", {
+        "texto": "relógio 400 em 4x 15/10", "cartao": xp.pk, "fuso": "", "confirmar": "on", "confirmar_antigas": "on",
+    })
+    assert resposta.status_code == 302 and Compra.objects.count() == 1

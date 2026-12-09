@@ -120,7 +120,7 @@ def test_sem_cartao_cadastrado_pede_cadastro(ana):
 def test_dia_do_fechamento_segue_a_configuracao_do_cartao(ana):
     novo_cartao(ana, "seguinte")
     novo_cartao(ana, "atual", compras_no_dia_do_fechamento=Cartao.NoDiaDoFechamento.ATUAL)
-    r = registrar_texto(ana, "uber 20 25/11 @seguinte\nuber 20 25/11 @atual", agora=AGORA)
+    r = registrar_texto(ana, "uber 20 25/11 @seguinte\nuber 20 25/11 @atual", agora=AGORA, confirmar_antigas=True)
     a, b = r.registradas
     assert a.fatura.vencimento == date(2027, 1, 1) and a.compra.duvida_fechamento
     assert b.fatura.vencimento == date(2026, 12, 1) and b.compra.duvida_fechamento

@@ -23,7 +23,7 @@ from nucleo.ciclos import Ciclo
 from nucleo.parcelas import MAX_PARCELAS, ParcelamentoInvalido, gerar_parcelas, gerar_parcelas_em_andamento
 
 from .models import Cartao, Compra, Estorno, HistoricoCompra, Parcela
-from .servicos import obter_fatura
+from .servicos import apagar_parcelas, criar_parcelas_separando_do_saldo, obter_fatura
 
 FAIXAS_DE_ALERTA = (50, 75, 90, 100)
 
@@ -127,7 +127,7 @@ def corrigir_compra(
     compra.full_clean()
     compra.save()
 
-    compra.parcelas.all().delete()
+    apagar_parcelas(compra)
     Parcela.objects.bulk_create([
         Parcela(compra=compra, fatura=obter_fatura(cartao, p.ciclo), numero=p.numero, valor_centavos=p.valor_centavos)
         for p in parcelas
@@ -186,8 +186,8 @@ def corrigir_parcelas_em_andamento(
     compra.subcategoria = categoria.subcategoria or ""
     compra.full_clean()
     compra.save()
-    compra.parcelas.all().delete()
-    Parcela.objects.bulk_create([
+    apagar_parcelas(compra)
+    criar_parcelas_separando_do_saldo(compra, [
         Parcela(compra=compra, fatura=obter_fatura(compra.cartao, p.ciclo), numero=p.numero,
                 valor_centavos=p.valor_centavos)
         for p in parcelas
@@ -205,7 +205,7 @@ def excluir_compra(usuario, compra: Compra) -> None:
     _ativa(compra)
     if compra.estornos.exists():
         raise ValidationError("Esta compra tem estornos registrados. Exclua os estornos antes.")
-    compra.parcelas.all().delete()
+    apagar_parcelas(compra)
     compra.cancelada_em = timezone.now()
     compra.save(update_fields=["cancelada_em"])
     HistoricoCompra.objects.create(
