@@ -813,3 +813,7 @@ button.abrir-calendario[aria-expanded="true"] { background: var(--cedula-tom); }
 .btn, button { text-align: center; }
 .grupo-botoes > * { padding-top: 8px; padding-bottom: 8px; }
 .cartao-conta form > img, .cartao-conta img[src^="data:image/svg"] { display: block; margin: 8px auto 4px; max-width: 220px; }
+
+/* Cartões: os dois botões do fim da lista, do mesmo tamanho, com espaço entre eles. */
+.acoes-cartoes { display: grid; gap: 12px; }
+.acoes-cartoes > .btn { width: 100%; margin: 0; justify-content: center; }
