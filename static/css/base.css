@@ -916,3 +916,9 @@ dialog.galeria::backdrop { background: rgba(15, 23, 20, .45); }
 .alerta-meta > span { flex: 1; }
 .alerta-meta .fechar-mensagem { margin: -4px -4px -4px 0; color: inherit; }
 .alerta-meta[hidden], .avisos-inicio[hidden] { display: none; }
+/* Galeria: o toque invisível sobre a prévia não pinta nada (no iPhone o "hover" ficava preso
+   ao rolar). Só um leve encolher enquanto o dedo está apertando. */
+.galeria-escolher, .galeria-escolher:hover, .galeria-escolher:active, .galeria-escolher:focus { background: transparent; color: inherit; }
+.galeria-escolher { -webkit-tap-highlight-color: transparent; }
+.galeria-escolher:focus:not(:focus-visible) { outline: none; }
+.galeria-item:has(.galeria-escolher:active) .gadget { transform: scale(.97); transition: transform .12s ease; }
