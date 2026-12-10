@@ -105,6 +105,7 @@
         editar(false);
         estado.classList.remove("erro");
         estado.textContent = "Início salvo.";
+        setTimeout(function () { if (estado.textContent === "Início salvo.") estado.textContent = ""; }, 4000);
       }, erro).then(function () { b.disabled = false; });
     }
   });

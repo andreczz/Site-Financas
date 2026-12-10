@@ -913,3 +913,6 @@ dialog.galeria::backdrop { background: rgba(15, 23, 20, .45); }
   .grade-gadgets.editando .gadget:not(.g-fixo) { animation: none; }
 }
 .galeria-item .g-edicao { display: none !important; }
+.alerta-meta > span { flex: 1; }
+.alerta-meta .fechar-mensagem { margin: -4px -4px -4px 0; color: inherit; }
+.alerta-meta[hidden], .avisos-inicio[hidden] { display: none; }

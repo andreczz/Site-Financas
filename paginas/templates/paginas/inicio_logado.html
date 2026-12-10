@@ -17,7 +17,10 @@
 
     {% if resumo.avisos or resumo.estornos_pendentes %}
       <div class="avisos-inicio" aria-live="polite">
-        {% for aviso, nivel in resumo.avisos %}<p class="alerta-meta {{ nivel }}">{% icone "alerta" %}<span>{{ aviso }}</span></p>{% endfor %}
+        {% for f in resumo.faturas %}{% if f.aviso %}
+          {# Fechado, não volta até mudar o nível ou a fatura (guardado neste aparelho). #}
+          <p class="alerta-meta {{ f.nivel|default:'atencao' }}" data-aviso="meta-{{ f.cartao.pk }}-{{ f.ciclo.vencimento|date:'Ymd' }}-{{ f.nivel|default:'atencao' }}">{% icone "alerta" %}<span>{{ f.aviso }}</span><button type="button" class="fechar-mensagem" aria-label="Fechar aviso">{% icone "fechar" %}</button></p>
+        {% endif %}{% endfor %}
         {% if resumo.estornos_pendentes %}
           <p class="alerta-meta">{% icone "seta_esq" %}<span>{{ resumo.estornos_pendentes }} estorno{{ resumo.estornos_pendentes|pluralize }} pendente{{ resumo.estornos_pendentes|pluralize }} ({{ resumo.valor_estornos_pendentes|brl }}). Confirme na fatura do cartão quando aparecer{{ resumo.estornos_pendentes|pluralize:"em" }}.</span></p>
         {% endif %}
@@ -85,4 +88,5 @@
 {% block scripts %}
   <script src="{% static 'js/fuso.js' %}" defer></script>
   <script src="{% static 'js/inicio-personalizar.js' %}" defer></script>
+  <script src="{% static 'js/avisos-inicio.js' %}" defer></script>
 {% endblock %}
