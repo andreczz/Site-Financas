@@ -12,17 +12,17 @@ pequeno à direita pode deixar a esquerda vazia, como no iPhone. Sem layout, val
 
 from dataclasses import dataclass
 
-# id: (tipo do desenho, tamanho, nome, descrição na galeria)
+# id: (tipo do desenho, tamanho, nome na galeria, descrição, de qual cartão: "todos" ou None)
 CATALOGO = {
-    "faturas": ("fatura", "m", "Resumo das faturas", "Todos os cartões, um por linha"),
-    "faturas-detalhe": ("fatura", "g", "Faturas detalhadas", "Fechamento, vencimento e meta de cada cartão"),
-    "vencimento": ("vencimentos", "p", "Próximo vencimento", "A próxima fatura a pagar"),
-    "vencimentos": ("vencimentos", "m", "Próximos vencimentos", "As próximas 4 faturas a pagar"),
-    "agenda": ("vencimentos", "g", "Agenda de vencimentos", "As próximas 8 faturas a pagar"),
+    "faturas": ("fatura", "m", "Resumo das faturas", "Todos os cartões, um por linha", "todos"),
+    "faturas-detalhe": ("fatura", "g", "Faturas detalhadas", "Fechamento, vencimento e meta de cada cartão", "todos"),
+    "vencimento": ("vencimentos", "p", "Próximo vencimento", "A próxima fatura a pagar", None),
+    "vencimentos": ("vencimentos", "m", "Próximos vencimentos", "As próximas 4 faturas a pagar", None),
+    "agenda": ("vencimentos", "g", "Agenda de vencimentos", "As próximas 8 faturas a pagar", None),
     # Parcelas de todos os cartões juntos, com quanto é de cada cartão em cada mês.
-    "parcelas-todos-mes": ("futuras", "p", "Parcelas do próximo mês, todos os cartões", "Soma de todos os cartões"),
-    "parcelas-todos": ("futuras", "m", "Parcelas futuras, todos os cartões", "Os próximos 3 meses, por cartão"),
-    "parcelas-todos-6": ("futuras", "g", "Parcelas futuras, todos os cartões, 6 meses", "Os próximos 6 meses, por cartão"),
+    "parcelas-todos-mes": ("futuras", "p", "Parcelas do próximo mês", "Somando todos os cartões", "todos"),
+    "parcelas-todos": ("futuras", "m", "Parcelas futuras", "Os próximos 3 meses, com o valor de cada cartão", "todos"),
+    "parcelas-todos-6": ("futuras", "g", "Parcelas futuras, 6 meses", "Os próximos 6 meses, com o valor de cada cartão", "todos"),
 }
 # Parcelas futuras: um conjunto por cartão. id: "<prefixo>-<id do cartão>".
 PARCELAS = {
@@ -30,7 +30,7 @@ PARCELAS = {
     "parcelas": ("m", "Parcelas futuras", "Os próximos 3 meses"),
     "parcelas-6": ("g", "Parcelas futuras, 6 meses", "Os próximos 6 meses"),
 }
-GRUPOS = [("Faturas", "fatura"), ("Vencimentos", "vencimentos"), ("Parcelas", "futuras")]
+GRUPOS = [("Faturas", "fatura"), ("Vencimentos", "vencimentos"), ("Parcelas futuras", "futuras")]
 
 
 @dataclass
@@ -42,6 +42,8 @@ class Gadget:
     descricao: str = ""
     fatura: object = None  # FaturaDoCartao, no gadget de um cartão só
     col: int | None = None  # 1 ou 2: lado escolhido para um gadget pequeno
+    rotulo: str = ""  # nome na galeria, sem o cartão (o cartão é escolhido nos botões)
+    chave_cartao: str | None = None  # botão da galeria: "todos", o id do cartão ou None
 
     @property
     def nome_curto(self) -> str:
@@ -54,15 +56,20 @@ def catalogo(resumo) -> dict[str, Gadget]:
     gadgets = {
         f"fatura-{f.cartao.pk}": Gadget(
             f"fatura-{f.cartao.pk}", "fatura", "p", f"Fatura @{f.cartao.apelido}", "Valor e meta deste cartão", fatura=f,
+            rotulo="Fatura do cartão", chave_cartao=str(f.cartao.pk),
         )
         for f in resumo.faturas
     }
-    for gid, (tipo, tamanho, nome, descricao) in CATALOGO.items():
-        gadgets[gid] = Gadget(gid, tipo, tamanho, nome, descricao)
+    for gid, (tipo, tamanho, nome, descricao, chave) in CATALOGO.items():
+        completo = f"{nome}, todos os cartões" if chave == "todos" and tipo == "futuras" else nome
+        gadgets[gid] = Gadget(gid, tipo, tamanho, completo, descricao, rotulo=nome, chave_cartao=chave)
     for f in resumo.faturas:
         for prefixo, (tamanho, nome, descricao) in PARCELAS.items():
             gid = f"{prefixo}-{f.cartao.pk}"
-            gadgets[gid] = Gadget(gid, "futuras", tamanho, f"{nome} @{f.cartao.apelido}", descricao, fatura=f)
+            gadgets[gid] = Gadget(
+                gid, "futuras", tamanho, f"{nome} @{f.cartao.apelido}", descricao, fatura=f,
+                rotulo=nome, chave_cartao=str(f.cartao.pk),
+            )
     return gadgets
 
 
@@ -90,10 +97,18 @@ class GrupoGaleria:
     titulo: str
     gadgets: list  # todos os do grupo, na ordem da galeria
     na_tela: set
+    opcoes: list  # botões de cartão: [(chave, texto, cartão ou None)]; vazio = não depende de cartão
 
     @property
     def todos_na_tela(self) -> bool:
         return all(g.id in self.na_tela for g in self.gadgets)
+
+
+def _opcoes(gadgets, resumo) -> list:
+    chaves = {g.chave_cartao for g in gadgets}
+    opcoes = [("todos", "Todos", None)] if "todos" in chaves else []
+    opcoes += [(str(f.cartao.pk), f"@{f.cartao.apelido}", f.cartao) for f in resumo.faturas if str(f.cartao.pk) in chaves]
+    return opcoes
 
 
 def montar_gadgets(resumo, layout) -> tuple[list[Gadget], list[GrupoGaleria]]:
@@ -112,7 +127,10 @@ def montar_gadgets(resumo, layout) -> tuple[list[Gadget], list[GrupoGaleria]]:
             g.col = col if g.tamanho == "p" and col in (1, 2) else None
             na_tela.append(g)
     ids_na_tela = {g.id for g in na_tela}
-    galeria = [GrupoGaleria(titulo, [g for g in ordem_galeria if g.tipo == tipo], ids_na_tela) for titulo, tipo in GRUPOS]
+    galeria = []
+    for titulo, tipo in GRUPOS:
+        do_grupo = sorted((g for g in ordem_galeria if g.tipo == tipo), key=lambda g: "pmg".index(g.tamanho))
+        galeria.append(GrupoGaleria(titulo, do_grupo, ids_na_tela, _opcoes(do_grupo, resumo)))
     return na_tela, [grupo for grupo in galeria if grupo.gadgets]
 
 

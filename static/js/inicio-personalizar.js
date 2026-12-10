@@ -27,13 +27,78 @@
     if (col && pequeno(g)) g.classList.add("col-" + col);
   }
 
+  // ---------- Galeria ----------
+  // Cada tipo de widget aparece uma vez: botões de cartão em cima, os tamanhos numa faixa
+  // que desliza para o lado e, embaixo, o nome e a descrição do que está na tela.
+  function livre(vaga) { return !vaga.hasAttribute("data-na-tela"); }
+
+  function filtrarGrupo(grupo) {
+    var vagas = Array.prototype.slice.call(grupo.querySelectorAll("[data-vaga]"));
+    var chips = Array.prototype.slice.call(grupo.querySelectorAll("[data-escolher-cartao]"));
+    var escolhido = grupo.getAttribute("data-escolhido");
+    if (chips.length) {
+      var comLivre = chips.filter(function (c) {
+        var chave = c.getAttribute("data-escolher-cartao");
+        var tem = vagas.some(function (v) { return livre(v) && v.getAttribute("data-cartao") === chave; });
+        c.hidden = !tem;
+        return tem;
+      });
+      if (!comLivre.some(function (c) { return c.getAttribute("data-escolher-cartao") === escolhido; })) {
+        escolhido = comLivre.length ? comLivre[0].getAttribute("data-escolher-cartao") : null;
+      }
+      grupo.setAttribute("data-escolhido", escolhido || "");
+      chips.forEach(function (c) { c.setAttribute("aria-pressed", c.getAttribute("data-escolher-cartao") === escolhido ? "true" : "false"); });
+    }
+    var visiveis = 0;
+    vagas.forEach(function (v) {
+      var mostra = livre(v) && (!chips.length || v.getAttribute("data-cartao") === escolhido);
+      v.hidden = !mostra;
+      if (mostra) visiveis++;
+    });
+    grupo.hidden = !vagas.some(livre);
+    var pontos = grupo.querySelector("[data-pontos]");
+    pontos.innerHTML = "";
+    for (var i = 0; i < visiveis; i++) pontos.appendChild(document.createElement("i"));
+    pontos.hidden = visiveis < 2;
+    grupo.querySelector("[data-faixa]").scrollLeft = 0;
+    legenda(grupo);
+  }
+
+  // Nome e descrição do tamanho que está no meio da faixa.
+  function legenda(grupo) {
+    var faixa = grupo.querySelector("[data-faixa]");
+    var vagas = Array.prototype.slice.call(faixa.querySelectorAll("[data-vaga]:not([hidden])"));
+    if (!vagas.length) return;
+    var meio = faixa.getBoundingClientRect().left + faixa.clientWidth / 2;
+    var atual = 0, menor = Infinity;
+    vagas.forEach(function (v, i) {
+      var r = v.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - meio);
+      if (d < menor) { menor = d; atual = i; }
+    });
+    var texto = grupo.querySelector("[data-legenda]");
+    texto.innerHTML = "";
+    var nome = document.createElement("strong");
+    nome.textContent = vagas[atual].getAttribute("data-rotulo");
+    texto.appendChild(nome);
+    texto.appendChild(document.createTextNode(vagas[atual].getAttribute("data-descricao")));
+    grupo.querySelectorAll("[data-pontos] i").forEach(function (p, i) { p.classList.toggle("atual", i === atual); });
+  }
+
+  galeria.querySelectorAll("[data-grupo]").forEach(function (grupo) {
+    var faixa = grupo.querySelector("[data-faixa]"), pedido = false;
+    faixa.addEventListener("scroll", function () {
+      if (pedido) return;
+      pedido = true;
+      requestAnimationFrame(function () { pedido = false; legenda(grupo); });
+    }, { passive: true });
+  });
+
   function arrumar() {
     aviso.hidden = gadgets().length > 0;
     var algum = false;
     galeria.querySelectorAll("[data-grupo]").forEach(function (grupo) {
-      var livres = grupo.querySelectorAll("[data-vaga]:not([hidden])").length;
-      grupo.hidden = livres === 0;
-      algum = algum || livres > 0;
+      filtrarGrupo(grupo);
+      algum = algum || !grupo.hidden;
     });
     galeria.querySelector("[data-galeria-vazia]").hidden = algum;
   }
@@ -69,7 +134,7 @@
     fixarLado(g, null);  // entra no primeiro espaço livre
     grade.appendChild(g);
     if (pequeno(g)) fixarLado(g, ladoAtual(g));
-    vaga.hidden = true;
+    vaga.setAttribute("data-na-tela", "");
     arrumar();
     galeria.close();
     g.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -81,8 +146,8 @@
     g.classList.remove("segurando", "arrastando");
     // Na galeria o gadget é só a prévia: sem setas nem "−".
     g.querySelectorAll("[data-so-editando]").forEach(function (el) { el.hidden = true; });
-    vaga.insertBefore(g, vaga.querySelector(".galeria-nome"));
-    vaga.hidden = false;
+    vaga.querySelector("[data-previa]").appendChild(g);
+    vaga.removeAttribute("data-na-tela");
     arrumar();
   }
 
@@ -91,7 +156,7 @@
     if (!b) return;
     var acao = b.getAttribute("data-acao");
     if (acao === "personalizar") editar(true);
-    else if (acao === "galeria") galeria.showModal();
+    else if (acao === "galeria") { galeria.showModal(); arrumar(); }
     else if (acao === "cancelar") location.reload();
     else if (acao === "restaurar") enviar({ restaurar: "1" }).then(function () { location.reload(); }, erro);
     else if (acao === "pronto") {
@@ -112,6 +177,13 @@
 
   galeria.addEventListener("click", function (e) {
     if (e.target === galeria) { galeria.close(); return; }
+    var chip = e.target.closest("[data-escolher-cartao]");
+    if (chip) {
+      var grupo = chip.closest("[data-grupo]");
+      grupo.setAttribute("data-escolhido", chip.getAttribute("data-escolher-cartao"));
+      filtrarGrupo(grupo);
+      return;
+    }
     var b = e.target.closest("[data-acao]");
     if (!b) return;
     if (b.getAttribute("data-acao") === "fechar-galeria") galeria.close();
@@ -216,6 +288,7 @@
     tocado = null;
     rolagem = 0;
   }
+  arrumar();
   grade.addEventListener("pointerup", soltar);
   grade.addEventListener("pointercancel", soltar);
   window.addEventListener("pointerup", soltar);

@@ -880,17 +880,10 @@ dialog.galeria::backdrop { background: rgba(15, 23, 20, .45); }
 .galeria-topo { display: flex; align-items: center; justify-content: space-between; }
 .galeria-topo h2 { margin: 0; font-size: 1.125rem; }
 .galeria .dica { margin: 6px 0 4px; }
-.galeria-grupo h3 { margin: 18px 0 10px; font-size: 0.875rem; color: var(--suave); }
-.galeria-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; align-items: start; }
-.galeria-item { position: relative; display: grid; gap: 6px; }
-.galeria-item.tam-m, .galeria-item.tam-g { grid-column: span 2; }
 .galeria-item .gadget { pointer-events: none; box-shadow: 0 1px 4px rgba(0, 0, 0, .08); }
 .galeria-item .gadget a { pointer-events: none; }
 .galeria-escolher { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; min-height: 0; padding: 0; background: transparent; box-shadow: none; border-radius: 18px; }
 .galeria-escolher:focus-visible { outline: 3px solid var(--cedula); outline-offset: 2px; }
-.galeria-nome { margin: 0; text-align: center; font-size: 0.8125rem; color: var(--suave); line-height: 1.3; }
-.galeria-nome strong { display: block; color: var(--tinta); font-size: 0.875rem; }
-.galeria-item .gadget { grid-column: auto; }
 
 /* Lado escolhido para um gadget pequeno. Os seguintes nunca voltam para trás,
    então pode sobrar espaço em branco, como no iPhone. */
@@ -930,3 +923,25 @@ dialog.galeria::backdrop { background: rgba(15, 23, 20, .45); }
 .so-p .g-mes-cartoes { margin-top: 6px; }
 .so-p .g-mes-cartoes li { font-size: 0.8125rem; }
 .so-p .g-mes-cartoes li span { flex-basis: auto; margin-left: auto; font-size: 0.75rem; }
+
+/* Galeria por tipo: botões de cartão, faixa dos tamanhos que desliza e legenda. */
+.galeria-grupo { margin-top: 18px; }
+.galeria-grupo h3 { margin: 0 0 10px; font-size: 0.875rem; color: var(--suave); }
+.galeria-cartoes { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; scrollbar-width: none; }
+.galeria-cartoes::-webkit-scrollbar { display: none; }
+.galeria-cartoes .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.galeria-cartoes .chip[aria-pressed="true"] { background: var(--tinta); color: #fff; box-shadow: none; }
+.galeria-cartoes .chip .pinta { width: 9px; height: 9px; border-radius: 2px; }
+.galeria-faixa { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 4px 2px 6px; }
+.galeria-faixa::-webkit-scrollbar { display: none; }
+.galeria-item { flex: 0 0 100%; scroll-snap-align: center; display: flex; justify-content: center; align-items: center; }
+.galeria-item[hidden] { display: none; }
+.galeria-previa { position: relative; width: 100%; }
+.galeria-item.tam-p .galeria-previa { width: calc(50% - 6px); }
+.galeria-previa .gadget { width: 100%; }
+.galeria-pontos { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
+.galeria-pontos i { width: 6px; height: 6px; border-radius: 50%; background: var(--linha); }
+.galeria-pontos i.atual { background: var(--tinta); }
+.galeria-nome { margin: 8px 0 0; text-align: center; font-size: 0.8125rem; color: var(--suave); line-height: 1.35; }
+.galeria-nome strong { display: block; color: var(--tinta); font-size: 0.9375rem; }
+.galeria-cartoes .chip[aria-pressed="true"] .pinta { box-shadow: 0 0 0 1.5px #fff; }

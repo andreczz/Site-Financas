@@ -69,15 +69,27 @@
       {% for grupo in galeria %}
         <section class="galeria-grupo" data-grupo{% if grupo.todos_na_tela %} hidden{% endif %}>
           <h3>{{ grupo.titulo }}</h3>
-          <div class="galeria-grade">
+          {% if grupo.opcoes %}
+            <div class="galeria-cartoes" role="group" aria-label="Cartão">
+              {% for chave, texto, cartao in grupo.opcoes %}
+                <button type="button" class="chip" data-escolher-cartao="{{ chave }}" aria-pressed="false">{% if cartao %}<i class="pinta {{ cartao|estilo_cartao }}"></i>{% endif %}{{ texto }}</button>
+              {% endfor %}
+            </div>
+          {% endif %}
+          {# Faixa que desliza para o lado: os tamanhos do cartão escolhido. #}
+          <div class="galeria-faixa" data-faixa>
             {% for g in grupo.gadgets %}
-              <div class="galeria-item tam-{{ g.tamanho }}" data-vaga="{{ g.id }}"{% if g.id in grupo.na_tela %} hidden{% endif %}>
-                <button type="button" class="galeria-escolher" data-acao="adicionar" aria-label="Adicionar {{ g.nome }}"></button>
-                {% if g.id not in grupo.na_tela %}{% include "paginas/partes/gadget.html" %}{% endif %}
-                <p class="galeria-nome"><strong>{{ g.nome }}</strong>{{ g.descricao }}</p>
+              <div class="galeria-item tam-{{ g.tamanho }}" data-vaga="{{ g.id }}" data-cartao="{{ g.chave_cartao|default:'' }}"
+                   data-rotulo="{{ g.rotulo }}" data-descricao="{{ g.descricao }}"{% if g.id in grupo.na_tela %} data-na-tela hidden{% endif %}>
+                <div class="galeria-previa" data-previa>
+                  <button type="button" class="galeria-escolher" data-acao="adicionar" aria-label="Adicionar {{ g.nome }}"></button>
+                  {% if g.id not in grupo.na_tela %}{% include "paginas/partes/gadget.html" %}{% endif %}
+                </div>
               </div>
             {% endfor %}
           </div>
+          <div class="galeria-pontos" data-pontos aria-hidden="true"></div>
+          <p class="galeria-nome" data-legenda aria-live="polite"></p>
         </section>
       {% endfor %}
       <p class="dica" data-galeria-vazia{% if not galeria_vazia %} hidden{% endif %}>Todos os widgets já estão no Início.</p>

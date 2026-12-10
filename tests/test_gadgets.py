@@ -49,16 +49,21 @@ def test_padrao_e_layout_salvo(ana, cartoes):
         ("vencimentos", "m"), (f"parcelas-{xp.pk}", "m"), (f"parcelas-{nu.pk}", "m"),
     ]
     # A galeria tem todos os gadgets; os que já estão na tela ficam com a vaga vazia.
-    assert [g.titulo for g in galeria] == ["Faturas", "Vencimentos", "Parcelas"]
+    assert [g.titulo for g in galeria] == ["Faturas", "Vencimentos", "Parcelas futuras"]
+    # Botões de cartão: "Todos" quando há widget de todos os cartões, depois cada cartão.
+    assert [texto for _, texto, _ in galeria[0].opcoes] == ["Todos", "@xp", "@nubank"]
+    assert galeria[1].opcoes == []  # vencimentos não dependem de cartão
     assert [g.id for g in galeria[0].gadgets] == [f"fatura-{xp.pk}", f"fatura-{nu.pk}", "faturas", "faturas-detalhe"]
     assert not galeria[0].todos_na_tela
-    # Parcelas futuras: um conjunto por cartão, nos três tamanhos.
-    assert [g.nome for g in galeria[2].gadgets] == [
-        "Parcelas do próximo mês, todos os cartões", "Parcelas futuras, todos os cartões",
-        "Parcelas futuras, todos os cartões, 6 meses",
-        "Parcelas do próximo mês @xp", "Parcelas futuras @xp", "Parcelas futuras, 6 meses @xp",
-        "Parcelas do próximo mês @nubank", "Parcelas futuras @nubank", "Parcelas futuras, 6 meses @nubank",
+    # Parcelas futuras: todos os cartões e cada cartão, nos três tamanhos (do menor ao maior).
+    parcelas = galeria[2].gadgets
+    assert [(g.chave_cartao, g.tamanho) for g in parcelas if g.chave_cartao == str(xp.pk)] == [
+        (str(xp.pk), "p"), (str(xp.pk), "m"), (str(xp.pk), "g"),
     ]
+    assert [g.rotulo for g in parcelas if g.chave_cartao == "todos"] == [
+        "Parcelas do próximo mês", "Parcelas futuras", "Parcelas futuras, 6 meses",
+    ]
+    assert len(parcelas) == 9
 
     salvo = {"gadgets": [{"id": f"parcelas-6-{xp.pk}"}, {"id": f"fatura-{nu.pk}", "col": 2}, {"id": "cartao-apagado"},
                          {"id": "vencimento", "col": 1}, {"id": "faturas", "col": 2}]}
