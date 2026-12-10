@@ -16,7 +16,13 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 | 5c. Início com resumos (gadgets, fase A) | ✅ Concluída |
 | 6. Metas e alertas, correções e estornos | ✅ Concluída |
 | 7. Publicação gratuita para testes (Render + Neon + Brevo) | ✅ Concluída: no ar em site-financas-kned.onrender.com |
-| 8. Gadgets fase B (modo de edição) | Próxima |
+| 6a. Crédito de estorno e parcelas em andamento | ✅ Concluída |
+| 8. Gadgets fase B (modo de edição) | Em andamento |
+
+## Ideias para depois
+
+- **Tour no primeiro acesso:** quando o app estiver perto do final, um passo a passo bem explicativo pelas telas no primeiro acesso, com botão "Pular".
+- **"Recebi o crédito de volta":** zerar o crédito de estorno quando o banco devolve o saldo na conta corrente.
 
 ## Decisões combinadas
 
