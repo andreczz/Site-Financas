@@ -912,3 +912,4 @@ dialog.galeria::backdrop { background: rgba(15, 23, 20, .45); }
 @media (prefers-reduced-motion: reduce) {
   .grade-gadgets.editando .gadget:not(.g-fixo) { animation: none; }
 }
+.galeria-item .g-edicao { display: none !important; }

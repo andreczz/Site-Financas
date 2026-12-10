@@ -78,6 +78,9 @@
   function remover(g) {
     var vaga = galeria.querySelector('[data-vaga="' + g.getAttribute("data-gadget") + '"]');
     fixarLado(g, null);
+    g.classList.remove("segurando", "arrastando");
+    // Na galeria o gadget é só a prévia: sem setas nem "−".
+    g.querySelectorAll("[data-so-editando]").forEach(function (el) { el.hidden = true; });
     vaga.insertBefore(g, vaga.querySelector(".galeria-nome"));
     vaga.hidden = false;
     arrumar();
