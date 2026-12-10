@@ -4,7 +4,10 @@ Cada gadget já vem com o seu tamanho: "p" (meia largura), "m" (largura toda) ou
 (largura toda, com mais informação). A pessoa escolhe na galeria quais quer e arrasta
 para a posição. O Registro rápido fica sempre no topo e não entra aqui.
 
-Layout salvo: {"gadgets": [id, ...]} na ordem da tela. Sem isso, vale o padrão.
+Layout salvo: {"gadgets": [{"id", "col"}, ...]} na ordem da tela. "col" (1 = esquerda,
+2 = direita) só vale para os pequenos; sem ela, o pequeno ocupa o próximo espaço livre.
+Os outros gadgets nunca voltam para preencher um espaço deixado para trás, então um
+pequeno à direita pode deixar a esquerda vazia, como no iPhone. Sem layout, vale o padrão.
 """
 
 from dataclasses import dataclass
@@ -31,6 +34,7 @@ class Gadget:
     nome: str
     descricao: str = ""
     fatura: object = None  # FaturaDoCartao, no gadget de um cartão só
+    col: int | None = None  # 1 ou 2: lado escolhido para um gadget pequeno
 
     @property
     def nome_curto(self) -> str:
@@ -71,11 +75,15 @@ def montar_gadgets(resumo, layout) -> tuple[list[Gadget], list[GrupoGaleria]]:
     todos = catalogo(resumo)
     ordem_galeria = list(todos.values())
     salvos = layout.get("gadgets") if isinstance(layout, dict) else None
-    ids = salvos if isinstance(salvos, list) else ids_padrao(resumo)
+    itens = salvos if isinstance(salvos, list) else ids_padrao(resumo)
     na_tela = []
-    for gid in ids:
+    for item in itens:
+        gid, col = (item, None) if isinstance(item, str) else (
+            (item.get("id"), item.get("col")) if isinstance(item, dict) else (None, None)
+        )
         g = todos.pop(gid, None) if isinstance(gid, str) else None
         if g is not None:  # cartão apagado some sozinho
+            g.col = col if g.tamanho == "p" and col in (1, 2) else None
             na_tela.append(g)
     ids_na_tela = {g.id for g in na_tela}
     galeria = [GrupoGaleria(titulo, [g for g in ordem_galeria if g.tipo == tipo], ids_na_tela) for titulo, tipo in GRUPOS]
@@ -83,10 +91,20 @@ def montar_gadgets(resumo, layout) -> tuple[list[Gadget], list[GrupoGaleria]]:
 
 
 def validar_layout(dados, resumo) -> dict:
-    """Confere o que a tela mandou: só gadgets que existem para esta pessoa, sem repetir."""
+    """Confere o que a tela mandou: só gadgets que existem para esta pessoa, sem repetir,
+    e lado (col) só em gadget pequeno."""
     existentes = catalogo(resumo)
     if not isinstance(dados, list) or len(dados) > len(existentes):
         raise ValueError("Layout inválido.")
-    if any(not isinstance(g, str) or g not in existentes for g in dados) or len(set(dados)) != len(dados):
-        raise ValueError("Layout inválido.")
-    return {"gadgets": list(dados)}
+    vistos, layout = set(), []
+    for item in dados:
+        if not isinstance(item, dict) or set(item) - {"id", "col"}:
+            raise ValueError("Layout inválido.")
+        gid, col = item.get("id"), item.get("col")
+        if not isinstance(gid, str) or gid not in existentes or gid in vistos:
+            raise ValueError("Layout inválido.")
+        if col is not None and (existentes[gid].tamanho != "p" or col not in (1, 2) or isinstance(col, bool)):
+            raise ValueError("Layout inválido.")
+        vistos.add(gid)
+        layout.append({"id": gid, "col": col} if col else {"id": gid})
+    return {"gadgets": layout}

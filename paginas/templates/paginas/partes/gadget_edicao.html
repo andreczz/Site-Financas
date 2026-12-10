@@ -1,8 +1,6 @@
 {% load visual %}
 <div class="g-edicao" data-so-editando hidden>
   <button type="button" class="g-remover" data-acao="remover" aria-label="Remover {{ g.nome }}">{% icone "menos" %}</button>
-  <button type="button" class="g-alca" aria-label="Arrastar {{ g.nome }}">{% icone "arrastar" %}</button>
-  <span class="g-nome">{{ g.nome_curto }}</span>
   <button type="button" class="g-botao" data-acao="subir" aria-label="Subir {{ g.nome }}">{% icone "seta_cima" %}</button>
   <button type="button" class="g-botao" data-acao="descer" aria-label="Descer {{ g.nome }}">{% icone "seta_baixo" %}</button>
 </div>

@@ -1,4 +1,4 @@
-<section class="gadget tam-{{ g.tamanho }}" data-gadget="{{ g.id }}" data-tamanho="{{ g.tamanho }}" aria-label="{{ g.nome }}">
+<section class="gadget tam-{{ g.tamanho }}{% if g.col %} col-{{ g.col }}{% endif %}" data-gadget="{{ g.id }}" data-tamanho="{{ g.tamanho }}" aria-label="{{ g.nome }}">
   {% include "paginas/partes/gadget_edicao.html" %}
   <div class="g-conteudo">
     {% if g.tipo == "fatura" %}{% include "paginas/partes/gadget_fatura.html" with f=g.fatura %}
