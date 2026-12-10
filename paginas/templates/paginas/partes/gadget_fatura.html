@@ -1,0 +1,33 @@
+{% load dinheiro visual %}
+{# Pequeno: só este cartão. Médio e grande: todos os cartões, um por linha. #}
+<a class="g-link so-p" href="{% url 'faturas:painel' %}?cartao={{ f.cartao.apelido }}" aria-label="Fatura @{{ f.cartao.apelido }}: {{ f.total|brl }}">
+  <span class="g-topo">{% icone "cartoes" "ic g-ic" %}Fatura</span>
+  <span class="g-apelido"><i class="pinta {{ f.cartao|estilo_cartao }}"></i>@{{ f.cartao.apelido }}</span>
+  <span class="g-total">{{ f.total|brl }}</span>
+  {% if f.meta %}
+    <meter class="g-barra {{ f.nivel }}" min="0" max="{{ f.meta }}" value="{{ f.total }}">{{ f.meta_percentual }}%</meter>
+    <span class="g-sub">{{ f.meta_percentual }}% da meta. {% include "paginas/partes/fecha_em.html" %}</span>
+  {% else %}
+    <span class="g-sem-meta"></span>
+    <span class="g-sub">Sem meta. {% include "paginas/partes/fecha_em.html" %}</span>
+  {% endif %}
+</a>
+<div class="so-mg">
+  <h2 class="g-topo">{% icone "cartoes" "ic g-ic" %}Faturas</h2>
+  <ul class="g-faturas">
+    {% for outra in resumo.faturas %}
+      <li>
+        <a class="g-fatura-linha" href="{% url 'faturas:painel' %}?cartao={{ outra.cartao.apelido }}">
+          <span class="g-desc"><i class="pinta {{ outra.cartao|estilo_cartao }}"></i>@{{ outra.cartao.apelido }}</span>
+          <span class="g-val">{{ outra.total|brl }}</span>
+          {% if outra.meta %}<meter class="g-barra {{ outra.nivel }}" min="0" max="{{ outra.meta }}" value="{{ outra.total }}">{{ outra.meta_percentual }}%</meter>{% endif %}
+          <span class="g-sub so-m">{% if outra.meta %}{{ outra.meta_percentual }}% da meta. {% endif %}{% include "paginas/partes/fecha_em.html" with f=outra %}</span>
+          <span class="g-sub so-g">
+            {% if outra.meta %}{{ outra.meta_percentual }}% da meta{% if outra.excesso_meta %}, passou {{ outra.excesso_meta|brl }}{% elif outra.falta_meta %}, faltam {{ outra.falta_meta|brl }}{% endif %}.{% else %}Sem meta.{% endif %}
+            Fecha em {{ outra.ciclo.fechamento|date:"d/m" }} ({% if outra.dias_fechamento == 0 %}hoje{% else %}em {{ outra.dias_fechamento }} dia{{ outra.dias_fechamento|pluralize }}{% endif %}) e vence em {{ outra.ciclo.vencimento|date:"d/m" }}.
+          </span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+</div>

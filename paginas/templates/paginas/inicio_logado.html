@@ -24,8 +24,20 @@
       </div>
     {% endif %}
 
-    <div class="grade-gadgets">
-      <section class="gadget g-m" aria-labelledby="g-registro">
+    <div class="barra-personalizar" data-barra-personalizar>
+      <button type="button" class="btn-texto" data-acao="personalizar">{% icone "lapis" %}Personalizar</button>
+      <p class="dica" data-so-editando hidden>Arraste pela alça {% icone "arrastar" %} ou use as setas. Toque no olho para mostrar ou esconder.</p>
+      <div class="acoes-personalizar" data-so-editando hidden>
+        <button type="button" class="btn-cheio" data-acao="pronto">{% icone "check" %}Pronto</button>
+        <button type="button" class="btn-contorno" data-acao="cancelar">Cancelar</button>
+        <button type="button" class="btn-texto" data-acao="restaurar">Restaurar padrão</button>
+      </div>
+      <p class="estado-personalizar" role="status" data-estado></p>
+      <form hidden data-form-layout action="{% url 'salvar_layout_inicio' %}" method="post">{% csrf_token %}</form>
+    </div>
+
+    <div class="grade-gadgets" data-grade>
+      <section class="gadget g-m g-fixo" aria-labelledby="g-registro">
         <h2 class="g-topo" id="g-registro">{% icone "fatura" "ic g-ic" %}Registro rápido</h2>
         <form method="post" action="{% url 'faturas:registrar' %}">
           {% csrf_token %}
@@ -40,53 +52,22 @@
         </form>
       </section>
 
-      {% for f in resumo.faturas %}
-        <a class="gadget g-p g-link" href="{% url 'faturas:painel' %}?cartao={{ f.cartao.apelido }}" aria-label="Fatura @{{ f.cartao.apelido }}: {{ f.total|brl }}">
-          <span class="g-topo">{% icone "cartoes" "ic g-ic" %}Fatura</span>
-          <span class="g-apelido"><i class="pinta {{ f.cartao|estilo_cartao }}"></i>@{{ f.cartao.apelido }}</span>
-          <span class="g-total">{{ f.total|brl }}</span>
-          {% if f.meta %}
-            <meter class="g-barra {{ f.nivel }}" min="0" max="{{ f.meta }}" value="{{ f.total }}">{{ f.meta_percentual }}%</meter>
-            <span class="g-sub">{{ f.meta_percentual }}% da meta. {% if f.dias_fechamento == 0 %}Fecha hoje{% else %}Fecha em {{ f.dias_fechamento }} dia{{ f.dias_fechamento|pluralize }}{% endif %}</span>
-          {% else %}
-            <span class="g-sem-meta"></span>
-            <span class="g-sub">Sem meta. {% if f.dias_fechamento == 0 %}Fecha hoje{% else %}Fecha em {{ f.dias_fechamento }} dia{{ f.dias_fechamento|pluralize }}{% endif %}</span>
-          {% endif %}
-        </a>
-      {% endfor %}
-
-      <section class="gadget g-m" aria-labelledby="g-vencimentos">
-        <h2 class="g-topo" id="g-vencimentos">{% icone "cal_vence" "ic g-ic" %}Próximos vencimentos</h2>
-        <ul class="g-lista">
-          {% for v in resumo.vencimentos %}
-            <li>
-              <span class="g-data"><b>{{ v.data|date:"d" }}</b>{{ v.data|date:"M"|lower }}</span>
-              <span class="g-desc"><i class="pinta {{ v.cartao|estilo_cartao }}"></i>@{{ v.cartao.apelido }}{% if v.fechada %} <small class="g-etiqueta">fechada</small>{% endif %}</span>
-              <span class="g-val">{{ v.total|brl }}</span>
-            </li>
-          {% endfor %}
-        </ul>
-      </section>
-
-      <section class="gadget g-m" aria-labelledby="g-futuras">
-        <h2 class="g-topo" id="g-futuras">{% icone "camadas" "ic g-ic" %}Parcelas futuras</h2>
-        {% if resumo.total_futuro %}
-          <div class="g-colunas">
-            {% for m in resumo.meses_futuros %}
-              <div class="g-mes{% if not m.total %} g-vazio{% endif %}">
-                <span>{{ m.rotulo }}</span><b>{{ m.total|brl }}</b><i class="g-col h-{{ m.altura }}"></i>
-              </div>
-            {% endfor %}
+      {% for g in gadgets %}
+        <section class="gadget tam-{{ g.tamanho }}{% if g.sozinho %} sozinho{% endif %}{% if not g.visivel %} oculto{% endif %}"
+                 data-gadget="{{ g.id }}" aria-label="{{ g.nome }}">
+          {% include "paginas/partes/gadget_edicao.html" %}
+          <div class="g-conteudo">
+            {% if g.tipo == "fatura" %}{% include "paginas/partes/gadget_fatura.html" with f=g.fatura %}
+            {% elif g.tipo == "vencimentos" %}{% include "paginas/partes/gadget_vencimentos.html" %}
+            {% else %}{% include "paginas/partes/gadget_futuras.html" %}{% endif %}
           </div>
-          <p class="g-sub">Total já contratado: <strong>{{ resumo.total_futuro|brl }}</strong></p>
-        {% else %}
-          <p class="g-sub">Nenhuma parcela para os próximos meses.</p>
-        {% endif %}
-      </section>
+        </section>
+      {% endfor %}
     </div>
   {% endif %}
 {% endblock %}
 
 {% block scripts %}
   <script src="{% static 'js/fuso.js' %}" defer></script>
+  <script src="{% static 'js/inicio-personalizar.js' %}" defer></script>
 {% endblock %}

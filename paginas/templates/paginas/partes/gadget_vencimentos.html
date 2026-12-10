@@ -1,0 +1,12 @@
+{% load dinheiro visual %}
+{# Pequeno: o próximo. Médio: até 4. Grande: até 8. #}
+<h2 class="g-topo">{% icone "cal_vence" "ic g-ic" %}<span class="so-p">Próximo vencimento</span><span class="so-mg">Próximos vencimentos</span></h2>
+<ul class="g-lista">
+  {% for v in resumo.vencimentos %}
+    <li class="{% if forloop.counter > 4 %}so-g{% elif forloop.counter > 1 %}so-mg{% endif %}">
+      <span class="g-data"><b>{{ v.data|date:"d" }}</b>{{ v.data|date:"M"|lower }}</span>
+      <span class="g-desc"><i class="pinta {{ v.cartao|estilo_cartao }}"></i>@{{ v.cartao.apelido }}{% if v.fechada %} <small class="g-etiqueta">fechada</small>{% endif %}</span>
+      <span class="g-val">{{ v.total|brl }}</span>
+    </li>
+  {% endfor %}
+</ul>

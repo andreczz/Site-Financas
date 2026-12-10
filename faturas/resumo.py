@@ -31,6 +31,14 @@ class FaturaDoCartao:
         return self.total * 100 // self.meta if self.meta else None
 
     @property
+    def falta_meta(self) -> int:
+        return self.meta - self.total if self.meta and self.total < self.meta else 0
+
+    @property
+    def excesso_meta(self) -> int:
+        return self.total - self.meta if self.meta and self.total > self.meta else 0
+
+    @property
     def aviso(self) -> str:
         """Frase curta para o Início quando a fatura está perto ou acima da meta (90% ou mais)."""
         p = self.meta_percentual
@@ -63,7 +71,8 @@ class MesFuturo:
     ano: int
     mes: int
     total: int
-    altura: int = 0  # 0 a 10, para a coluna do gráfico
+    altura: int = 0  # 0 a 10, para a coluna do gráfico com todos os meses (gadget grande)
+    altura_curta: int = 0  # o mesmo, comparando só os 3 primeiros meses (gadget médio)
 
     @property
     def rotulo(self) -> str:
@@ -85,11 +94,19 @@ class ResumoInicio:
         return [(f.aviso, f.nivel or "atencao") for f in self.faturas if f.aviso]
 
     @property
+    def meses_curtos(self) -> list[MesFuturo]:
+        return self.meses_futuros[:3]
+
+    @property
+    def proximo_mes(self) -> "MesFuturo | None":
+        return self.meses_futuros[0] if self.meses_futuros else None
+
+    @property
     def total_aberto(self) -> int:
         return sum(f.total for f in self.faturas)
 
 
-def resumo_inicio(usuario, hoje: date, meses: int = 3) -> ResumoInicio:
+def resumo_inicio(usuario, hoje: date, meses: int = 6) -> ResumoInicio:
     cartoes = list(Cartao.objects.do_usuario(usuario).prefetch_related("regras_antigas"))
     resumo = ResumoInicio()
     if not cartoes:
@@ -129,7 +146,7 @@ def resumo_inicio(usuario, hoje: date, meses: int = 3) -> ResumoInicio:
     resumo.estornos_pendentes, resumo.valor_estornos_pendentes = pendentes["n"], pendentes["t"] or 0
 
     resumo.vencimentos.sort(key=lambda v: v.data)
-    resumo.vencimentos = resumo.vencimentos[:4]
+    resumo.vencimentos = resumo.vencimentos[:8]  # o gadget mostra 1, 4 ou 8, conforme o tamanho
 
     primeiro = min(f.ciclo.vencimento for f in resumo.faturas)
     ano, mes = primeiro.year, primeiro.month
@@ -139,4 +156,7 @@ def resumo_inicio(usuario, hoje: date, meses: int = 3) -> ResumoInicio:
     maior = max((m.total for m in resumo.meses_futuros), default=0)
     for m in resumo.meses_futuros:
         m.altura = round(m.total * 10 / maior) if maior else 0
+    maior_curto = max((m.total for m in resumo.meses_futuros[:3]), default=0)
+    for m in resumo.meses_futuros[:3]:
+        m.altura_curta = round(m.total * 10 / maior_curto) if maior_curto else 0
     return resumo

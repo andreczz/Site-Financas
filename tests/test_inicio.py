@@ -37,7 +37,8 @@ def test_resumo_soma_faturas_abertas_e_parcelas_futuras(ana):
     xp_resumo = next(f for f in r.faturas if f.cartao == xp)
     assert (xp_resumo.meta_percentual, xp_resumo.nivel, xp_resumo.dias_fechamento) == (71, "", 18)
     # Videogame: 200 em fev e 200 em mar.
-    assert [(m.rotulo, m.total, m.altura) for m in r.meses_futuros] == [("fev", 20000, 10), ("mar", 20000, 10), ("abr", 0, 0)]
+    assert [(m.rotulo, m.total, m.altura_curta) for m in r.meses_curtos] == [("fev", 20000, 10), ("mar", 20000, 10), ("abr", 0, 0)]
+    assert [m.rotulo for m in r.meses_futuros] == ["fev", "mar", "abr", "mai", "jun", "jul"]
     assert r.total_futuro == 40000
     assert [v.data for v in r.vencimentos] == [date(2027, 1, 1), date(2027, 1, 10)]
 

@@ -13,6 +13,7 @@ admin.site.login = login_required(admin.site.login)
 urlpatterns = [
     path("", views.inicio, name="inicio"),
     path("saude/", views.saude, name="saude"),
+    path("inicio/layout/", views.salvar_layout_inicio, name="salvar_layout_inicio"),
     path("privacidade/", views.privacidade, name="privacidade"),
     path("conta/", views.conta, name="conta"),
     path("conta/seguranca/", views.seguranca, name="seguranca"),

@@ -20,7 +20,11 @@ from faturas.forms import RegistrarForm
 from faturas.resumo import resumo_inicio
 from faturas.servicos import hoje_do_usuario
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_POST, require_safe
+
+import json
+
+from .gadgets import montar_gadgets, validar_layout
 
 logger = logging.getLogger(__name__)
 
@@ -35,11 +39,29 @@ def inicio(request):
     usuario = request.user
     hoje = hoje_do_usuario(usuario)
     resumo = resumo_inicio(usuario, hoje)
-    contexto = {"resumo": resumo, "saudacao": _saudacao(usuario)}
+    contexto = {
+        "resumo": resumo, "saudacao": _saudacao(usuario),
+        "gadgets": montar_gadgets(resumo, usuario.layout_inicio),
+    }
     if resumo.faturas:
         padrao = next((f.cartao for f in resumo.faturas if f.cartao.padrao), resumo.faturas[0].cartao)
         contexto["form"] = RegistrarForm(usuario=usuario, initial={"cartao": padrao})
     return render(request, "paginas/inicio_logado.html", contexto)
+
+
+@login_required
+@require_POST
+def salvar_layout_inicio(request):
+    """Recebe o layout do modo Personalizar. Lista vazia volta ao padrão."""
+    try:
+        dados = json.loads(request.POST.get("layout", ""))
+        resumo = resumo_inicio(request.user, hoje_do_usuario(request.user))
+        layout = validar_layout(dados, resumo)
+    except (ValueError, TypeError):
+        return JsonResponse({"erro": "Não deu para salvar. Recarregue a página e tente de novo."}, status=400)
+    request.user.layout_inicio = layout
+    request.user.save(update_fields=["layout_inicio"])
+    return JsonResponse({"ok": True})
 
 
 def _saudacao(usuario) -> str:
