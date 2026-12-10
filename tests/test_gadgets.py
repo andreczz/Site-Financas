@@ -34,8 +34,8 @@ def _ids(gadgets):
 
 # ---------- Regras ----------
 
-def _g(tamanho, visivel=True):
-    return Gadget("x", "fatura", tamanho, visivel)
+def _g(tamanho):
+    return Gadget("x", "fatura", tamanho, "x")
 
 
 @pytest.mark.parametrize("tamanhos, sozinhos", [
@@ -50,34 +50,36 @@ def test_pequeno_sem_par_ocupa_a_linha(tamanhos, sozinhos):
     assert [g.sozinho for g in gadgets] == sozinhos
 
 
-def test_escondido_nao_conta_para_formar_par():
-    gadgets = [_g("p"), _g("p", visivel=False), _g("p")]
-    marcar_sozinhos(gadgets)
-    assert [gadgets[0].sozinho, gadgets[2].sozinho] == [False, False]
+def _na_tela(gadgets):
+    return [(g.id, g.tamanho, g.sozinho) for g in gadgets]
 
 
 def test_padrao_e_layout_salvo(ana, cartoes):
     xp, nu = cartoes
     resumo = resumo_inicio(ana, HOJE)
-    assert _ids(montar_gadgets(resumo, [])) == [
-        (f"fatura-{xp.pk}", "p", True, False), (f"fatura-{nu.pk}", "p", True, False),
-        ("vencimentos", "m", True, False), ("futuras", "m", True, False),
+    na_tela, galeria = montar_gadgets(resumo, [])
+    assert _na_tela(na_tela) == [
+        (f"fatura-{xp.pk}", "p", False), (f"fatura-{nu.pk}", "p", False),
+        ("vencimentos", "m", False), ("parcelas", "m", False),
     ]
-    layout = [{"id": "futuras", "tamanho": "g", "visivel": True},
-              {"id": f"fatura-{nu.pk}", "tamanho": "p", "visivel": False},
-              {"id": "cartao-apagado", "tamanho": "p", "visivel": True}]
-    assert _ids(montar_gadgets(resumo, layout)) == [
-        ("futuras", "g", True, False), (f"fatura-{nu.pk}", "p", False, False),
-        (f"fatura-{xp.pk}", "p", True, True),  # não estava no layout: vai para o fim
-        ("vencimentos", "m", True, False),
+    # A galeria tem todos os gadgets; os que já estão na tela ficam com a vaga vazia.
+    assert [g.titulo for g in galeria] == ["Faturas", "Vencimentos", "Parcelas"]
+    assert [g.id for g in galeria[0].gadgets] == [f"fatura-{xp.pk}", f"fatura-{nu.pk}", "faturas", "faturas-detalhe"]
+    assert not galeria[0].todos_na_tela
+
+    salvo = {"gadgets": ["parcelas-6", f"fatura-{nu.pk}", "cartao-apagado", "vencimento", "faturas"]}
+    na_tela, _ = montar_gadgets(resumo, salvo)
+    assert _na_tela(na_tela) == [
+        ("parcelas-6", "g", False), (f"fatura-{nu.pk}", "p", False), ("vencimento", "p", False), ("faturas", "m", False),
     ]
+    # Tudo removido: o Início fica só com o Registro rápido.
+    assert montar_gadgets(resumo, {"gadgets": []})[0] == []
+    # Formato antigo ou estragado: volta ao padrão.
+    assert len(montar_gadgets(resumo, [{"id": "futuras"}])[0]) == 4
 
 
 @pytest.mark.parametrize("dados", [
-    "texto", [{"id": "futuras", "tamanho": "x", "visivel": True}],
-    [{"id": "futuras", "tamanho": "m", "visivel": "sim"}],
-    [{"id": "futuras", "tamanho": "m", "visivel": True}] * 2,
-    [{"id": "fatura-999999", "tamanho": "m", "visivel": True}],
+    "texto", [1], ["parcelas", "parcelas"], ["fatura-999999"], ["nao-existe"],
 ])
 def test_layout_invalido_e_recusado(ana, cartoes, dados):
     with pytest.raises(ValueError):
@@ -92,29 +94,28 @@ def cliente(client, ana):
     return client
 
 
-def test_inicio_tem_personalizar_e_gadgets(cliente, cartoes):
+def test_inicio_tem_editar_galeria_e_gadgets(cliente, cartoes):
     pagina = cliente.get("/").content.decode()
-    assert "Personalizar" in pagina and 'data-gadget="vencimentos"' in pagina
+    assert ">Editar<" in pagina.replace("</svg>", ">") and "Adicionar gadget" in pagina
     assert "inicio-personalizar.js" in pagina
-    assert pagina.count('class="gadget tam-p') == 2
+    # Na tela: 2 faturas, vencimentos, parcelas. Na galeria: os outros 6, com prévia.
+    assert pagina.count('data-gadget="') == 4 + 6
+    assert "Agenda de vencimentos" in pagina and "Parcelas futuras, 6 meses" in pagina
 
 
 def test_salvar_e_restaurar(cliente, ana, cartoes):
     xp, nu = cartoes
-    layout = [{"id": "vencimentos", "tamanho": "g", "visivel": True},
-              {"id": f"fatura-{xp.pk}", "tamanho": "m", "visivel": True},
-              {"id": f"fatura-{nu.pk}", "tamanho": "p", "visivel": False},
-              {"id": "futuras", "tamanho": "p", "visivel": True}]
-    resposta = cliente.post("/inicio/layout/", {"layout": json.dumps(layout)})
-    assert resposta.status_code == 200
+    ids = ["agenda", f"fatura-{xp.pk}", "parcelas-mes"]
+    assert cliente.post("/inicio/layout/", {"layout": json.dumps(ids)}).status_code == 200
     ana.refresh_from_db()
-    assert ana.layout_inicio == layout
+    assert ana.layout_inicio == {"gadgets": ids}
     pagina = cliente.get("/").content.decode()
-    assert pagina.index('data-gadget="vencimentos"') < pagina.index(f'data-gadget="fatura-{xp.pk}"')
-    assert f'tam-p oculto"\n                 data-gadget="fatura-{nu.pk}"' in pagina
-    assert 'tam-p sozinho"\n                 data-gadget="futuras"' in pagina
+    tela = pagina.split("data-galeria")[0]
+    assert tela.index('data-gadget="agenda"') < tela.index(f'data-gadget="fatura-{xp.pk}"')
+    assert f'data-gadget="fatura-{nu.pk}"' not in tela  # removido da tela, mas está na galeria
+    assert f'data-gadget="fatura-{nu.pk}"' in pagina
 
-    assert cliente.post("/inicio/layout/", {"layout": "[]"}).status_code == 200
+    assert cliente.post("/inicio/layout/", {"restaurar": "1"}).status_code == 200
     ana.refresh_from_db()
     assert ana.layout_inicio == []
 
@@ -122,7 +123,7 @@ def test_salvar_e_restaurar(cliente, ana, cartoes):
 def test_salvar_recusa_dados_ruins_e_cartao_de_outra_pessoa(cliente, ana, cartoes):
     beto = get_user_model().objects.create_user("beto@exemplo.com", password="x")
     dele = cadastrar_cartao(beto, apelido="dele", instituicao="XP", dia_fechamento=25, dia_vencimento=1)
-    for dados in ("{", json.dumps([{"id": f"fatura-{dele.pk}", "tamanho": "p", "visivel": True}])):
+    for dados in ("{", json.dumps([f"fatura-{dele.pk}"])):
         assert cliente.post("/inicio/layout/", {"layout": dados}).status_code == 400
     ana.refresh_from_db()
     assert ana.layout_inicio == []
@@ -134,11 +135,11 @@ def test_salvar_exige_login_e_post(client, cliente):
     assert client.post("/inicio/layout/", {"layout": "[]"}).status_code == 302
 
 
-def test_tamanhos_mostram_mais_ou_menos(cliente, ana, cartoes):
+def test_cada_gadget_mostra_o_seu_tamanho(cliente, ana, cartoes):
     xp, _ = cartoes
     registrar_texto(ana, "tv 1200 em 12x", cartao_padrao=xp, agora=AGORA)
+    cliente.post("/inicio/layout/", {"layout": json.dumps(["parcelas", "parcelas-6", "faturas-detalhe"])})
     pagina = cliente.get("/").content.decode()
-    # Parcelas futuras: 3 meses no médio e 6 no grande (a página traz os dois, a tela mostra um).
-    assert 'g-colunas so-m' in pagina and 'g-colunas g-colunas-6 so-g' in pagina
-    # Fatura média ou grande lista todos os cartões.
-    assert pagina.count('class="g-fatura-linha"') == 2 * 2
+    assert 'class="gadget tam-m" data-gadget="parcelas"' in pagina
+    assert 'class="gadget tam-g" data-gadget="parcelas-6"' in pagina
+    assert pagina.count('class="g-fatura-linha"') >= 2

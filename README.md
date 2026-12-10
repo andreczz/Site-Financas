@@ -17,7 +17,7 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 | 6. Metas e alertas, correções e estornos | ✅ Concluída |
 | 7. Publicação gratuita para testes (Render + Neon + Brevo) | ✅ Concluída: no ar em site-financas-kned.onrender.com |
 | 6a. Crédito de estorno e parcelas em andamento | ✅ Concluída |
-| 8. Gadgets fase B (Personalizar: ordem, tamanho, mostrar e esconder) | ✅ Concluída |
+| 8. Gadgets fase B (editar o Início com galeria de gadgets, no estilo do iPhone) | ✅ Concluída |
 
 ## Ideias para depois
 

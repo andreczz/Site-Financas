@@ -1,5 +1,6 @@
 {% load dinheiro visual %}
 {# Pequeno: só este cartão. Médio e grande: todos os cartões, um por linha. #}
+{% if f %}
 <a class="g-link so-p" href="{% url 'faturas:painel' %}?cartao={{ f.cartao.apelido }}" aria-label="Fatura @{{ f.cartao.apelido }}: {{ f.total|brl }}">
   <span class="g-topo">{% icone "cartoes" "ic g-ic" %}Fatura</span>
   <span class="g-apelido"><i class="pinta {{ f.cartao|estilo_cartao }}"></i>@{{ f.cartao.apelido }}</span>
@@ -12,6 +13,7 @@
     <span class="g-sub">Sem meta. {% include "paginas/partes/fecha_em.html" %}</span>
   {% endif %}
 </a>
+{% endif %}
 <div class="so-mg">
   <h2 class="g-topo">{% icone "cartoes" "ic g-ic" %}Faturas</h2>
   <ul class="g-faturas">

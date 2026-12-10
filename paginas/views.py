@@ -41,8 +41,9 @@ def inicio(request):
     resumo = resumo_inicio(usuario, hoje)
     contexto = {
         "resumo": resumo, "saudacao": _saudacao(usuario),
-        "gadgets": montar_gadgets(resumo, usuario.layout_inicio),
     }
+    contexto["gadgets"], contexto["galeria"] = montar_gadgets(resumo, usuario.layout_inicio)
+    contexto["galeria_vazia"] = all(grupo.todos_na_tela for grupo in contexto["galeria"])
     if resumo.faturas:
         padrao = next((f.cartao for f in resumo.faturas if f.cartao.padrao), resumo.faturas[0].cartao)
         contexto["form"] = RegistrarForm(usuario=usuario, initial={"cartao": padrao})
@@ -52,7 +53,11 @@ def inicio(request):
 @login_required
 @require_POST
 def salvar_layout_inicio(request):
-    """Recebe o layout do modo Personalizar. Lista vazia volta ao padrão."""
+    """Recebe a ordem dos gadgets do modo Editar. "restaurar" volta ao padrão."""
+    if request.POST.get("restaurar"):
+        request.user.layout_inicio = []
+        request.user.save(update_fields=["layout_inicio"])
+        return JsonResponse({"ok": True})
     try:
         dados = json.loads(request.POST.get("layout", ""))
         resumo = resumo_inicio(request.user, hoje_do_usuario(request.user))

@@ -25,9 +25,10 @@
     {% endif %}
 
     <div class="barra-personalizar" data-barra-personalizar>
-      <button type="button" class="btn-texto" data-acao="personalizar">{% icone "lapis" %}Personalizar</button>
-      <p class="dica" data-so-editando hidden>Arraste pela alça {% icone "arrastar" %} ou use as setas. Toque no olho para mostrar ou esconder.</p>
+      <button type="button" class="btn-texto" data-acao="personalizar">{% icone "lapis" %}Editar</button>
+      <p class="dica" data-so-editando hidden>Arraste pela alça {% icone "arrastar" %} ou use as setas. Toque em − para remover.</p>
       <div class="acoes-personalizar" data-so-editando hidden>
+        <button type="button" class="btn-tonal" data-acao="galeria">{% icone "mais" %}Adicionar gadget</button>
         <button type="button" class="btn-cheio" data-acao="pronto">{% icone "check" %}Pronto</button>
         <button type="button" class="btn-contorno" data-acao="cancelar">Cancelar</button>
         <button type="button" class="btn-texto" data-acao="restaurar">Restaurar padrão</button>
@@ -52,18 +53,32 @@
         </form>
       </section>
 
-      {% for g in gadgets %}
-        <section class="gadget tam-{{ g.tamanho }}{% if g.sozinho %} sozinho{% endif %}{% if not g.visivel %} oculto{% endif %}"
-                 data-gadget="{{ g.id }}" aria-label="{{ g.nome }}">
-          {% include "paginas/partes/gadget_edicao.html" %}
-          <div class="g-conteudo">
-            {% if g.tipo == "fatura" %}{% include "paginas/partes/gadget_fatura.html" with f=g.fatura %}
-            {% elif g.tipo == "vencimentos" %}{% include "paginas/partes/gadget_vencimentos.html" %}
-            {% else %}{% include "paginas/partes/gadget_futuras.html" %}{% endif %}
+      {% for g in gadgets %}{% include "paginas/partes/gadget.html" %}{% endfor %}
+    </div>
+    <p class="g-vazio-aviso" data-vazio{% if gadgets %} hidden{% endif %}>Nenhum gadget no Início. Toque em Editar e depois em Adicionar gadget.</p>
+
+    <dialog class="galeria" data-galeria aria-labelledby="galeria-titulo">
+      <div class="galeria-topo">
+        <h2 id="galeria-titulo">Adicionar gadget</h2>
+        <button type="button" class="g-botao" data-acao="fechar-galeria" aria-label="Fechar">{% icone "fechar" %}</button>
+      </div>
+      <p class="dica">Toque no gadget que quiser. Ele entra no primeiro espaço livre do Início.</p>
+      {% for grupo in galeria %}
+        <section class="galeria-grupo" data-grupo{% if grupo.todos_na_tela %} hidden{% endif %}>
+          <h3>{{ grupo.titulo }}</h3>
+          <div class="galeria-grade">
+            {% for g in grupo.gadgets %}
+              <div class="galeria-item tam-{{ g.tamanho }}" data-vaga="{{ g.id }}"{% if g.id in grupo.na_tela %} hidden{% endif %}>
+                <button type="button" class="galeria-escolher" data-acao="adicionar" aria-label="Adicionar {{ g.nome }}"></button>
+                {% if g.id not in grupo.na_tela %}{% include "paginas/partes/gadget.html" %}{% endif %}
+                <p class="galeria-nome"><strong>{{ g.nome }}</strong>{{ g.descricao }}</p>
+              </div>
+            {% endfor %}
           </div>
         </section>
       {% endfor %}
-    </div>
+      <p class="dica" data-galeria-vazia{% if not galeria_vazia %} hidden{% endif %}>Todos os gadgets já estão no Início.</p>
+    </dialog>
   {% endif %}
 {% endblock %}
 

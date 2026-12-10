@@ -1,15 +1,8 @@
 {% load visual %}
 <div class="g-edicao" data-so-editando hidden>
-  <div class="g-edicao-linha">
-    <button type="button" class="g-alca" aria-label="Arrastar {{ g.nome }}">{% icone "arrastar" %}</button>
-    <span class="g-nome">{{ g.nome_curto }}</span>
-    <button type="button" class="g-botao g-olho" data-acao="visivel" aria-pressed="{% if g.visivel %}true{% else %}false{% endif %}" aria-label="Mostrar {{ g.nome }} no Início">{% icone "olho" "ic so-visivel" %}{% icone "olho_fechado" "ic so-oculto" %}</button>
-  </div>
-  <div class="g-edicao-linha g-controles">
-    <button type="button" class="g-botao" data-acao="subir" aria-label="Subir {{ g.nome }}">{% icone "seta_cima" %}</button>
-    <button type="button" class="g-botao" data-acao="descer" aria-label="Descer {{ g.nome }}">{% icone "seta_baixo" %}</button>
-    <span class="g-tamanhos" role="group" aria-label="Tamanho de {{ g.nome }}">
-      <button type="button" data-tamanho="p" aria-pressed="{% if g.tamanho == 'p' %}true{% else %}false{% endif %}" aria-label="Pequeno">P</button><button type="button" data-tamanho="m" aria-pressed="{% if g.tamanho == 'm' %}true{% else %}false{% endif %}" aria-label="Médio">M</button><button type="button" data-tamanho="g" aria-pressed="{% if g.tamanho == 'g' %}true{% else %}false{% endif %}" aria-label="Grande">G</button>
-    </span>
-  </div>
+  <button type="button" class="g-remover" data-acao="remover" aria-label="Remover {{ g.nome }}">{% icone "menos" %}</button>
+  <button type="button" class="g-alca" aria-label="Arrastar {{ g.nome }}">{% icone "arrastar" %}</button>
+  <span class="g-nome">{{ g.nome_curto }}</span>
+  <button type="button" class="g-botao" data-acao="subir" aria-label="Subir {{ g.nome }}">{% icone "seta_cima" %}</button>
+  <button type="button" class="g-botao" data-acao="descer" aria-label="Descer {{ g.nome }}">{% icone "seta_baixo" %}</button>
 </div>

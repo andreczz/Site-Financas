@@ -43,7 +43,7 @@ class Usuario(AbstractUser):
     fuso_horario = models.CharField(
         "fuso horário", max_length=64, default=FUSO_PADRAO, validators=[validar_fuso]
     )
-    # Gadgets do Início na ordem escolhida: [{"id", "tamanho", "visivel"}]. Vazio = padrão.
+    # Gadgets do Início na ordem escolhida: {"gadgets": [id, ...]}. Vazio = padrão.
     layout_inicio = models.JSONField("layout do Início", default=list, blank=True)
 
     USERNAME_FIELD = "email"
