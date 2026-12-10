@@ -2,15 +2,18 @@
 {# Pequeno: o próximo mês e o total. Médio: 3 meses. Grande: 6 meses. #}
 <h2 class="g-topo">{% icone "camadas" "ic g-ic" %}Parcelas futuras</h2>
 {% if resumo.total_futuro %}
-  <p class="so-p g-total-p"><span class="g-sub">Em {{ resumo.proximo_mes.rotulo }}</span><b>{{ resumo.proximo_mes.total|brl }}</b></p>
+  <div class="so-p">
+    <p class="g-total-p"><span class="g-sub">Em {{ resumo.proximo_mes.rotulo }}</span><b>{{ resumo.proximo_mes.total|brl }}</b></p>
+    {% include "paginas/partes/mes_cartoes.html" with m=resumo.proximo_mes %}
+  </div>
   <div class="g-colunas so-m">
     {% for m in resumo.meses_curtos %}
-      <div class="g-mes{% if not m.total %} g-vazio{% endif %}"><span>{{ m.rotulo }}</span><b>{{ m.total|brl }}</b><i class="g-col h-{{ m.altura_curta }}"></i></div>
+      <div class="g-mes{% if not m.total %} g-vazio{% endif %}"><span>{{ m.rotulo }}</span><b>{{ m.total|brl }}</b>{% include "paginas/partes/mes_cartoes.html" %}<i class="g-col h-{{ m.altura_curta }}"></i></div>
     {% endfor %}
   </div>
   <div class="g-colunas g-colunas-6 so-g">
     {% for m in resumo.meses_futuros %}
-      <div class="g-mes{% if not m.total %} g-vazio{% endif %}"><span>{{ m.rotulo }}</span><b>{{ m.total|brl }}</b><i class="g-col h-{{ m.altura }}"></i></div>
+      <div class="g-mes{% if not m.total %} g-vazio{% endif %}"><span>{{ m.rotulo }}</span><b>{{ m.total|brl }}</b>{% include "paginas/partes/mes_cartoes.html" %}<i class="g-col h-{{ m.altura }}"></i></div>
     {% endfor %}
   </div>
   <p class="g-sub">Total já contratado: <strong>{{ resumo.total_futuro|brl }}</strong></p>

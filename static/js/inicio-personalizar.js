@@ -2,7 +2,7 @@
 // - Segurar um gadget por meio segundo entra no modo de edição (ou o botão Editar).
 // - No modo de edição os gadgets balançam; segurar e arrastar muda o lugar. Um gadget
 //   pequeno pode ir para a esquerda ou para a direita, mesmo deixando espaço vazio.
-// - As setas mudam a ordem; o "−" remove; "Adicionar gadget" abre a galeria.
+// - As setas mudam a ordem; o "−" remove; "Adicionar widget" abre a galeria.
 // - "Pronto" salva a ordem e o lado dos pequenos na conta da pessoa.
 (function () {
   "use strict";

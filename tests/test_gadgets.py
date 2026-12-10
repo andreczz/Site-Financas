@@ -1,6 +1,7 @@
 """Início personalizável: ordem, tamanho e visibilidade dos gadgets, salvos na conta."""
 
 import json
+import re
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -86,7 +87,10 @@ def cliente(client, ana):
 
 def test_inicio_tem_editar_galeria_e_gadgets(cliente, cartoes):
     pagina = cliente.get("/").content.decode()
-    assert ">Editar<" in pagina.replace("</svg>", ">") and "Adicionar gadget" in pagina
+    assert ">Editar<" in pagina.replace("</svg>", ">") and "Adicionar widget" in pagina
+    # Na tela, o nome é "widget" (por dentro o código continua chamando de gadget).
+    textos = re.sub(r"<[^>]+>", " ", pagina)
+    assert "gadget" not in textos.lower()
     assert "inicio-personalizar.js" in pagina
     # Na tela: 2 faturas, vencimentos, parcelas. Na galeria: os outros 6, com prévia.
     assert pagina.count('data-gadget="') == 4 + 6
@@ -134,3 +138,14 @@ def test_cada_gadget_mostra_o_seu_tamanho(cliente, ana, cartoes):
     assert 'class="gadget tam-m" data-gadget="parcelas"' in pagina
     assert 'class="gadget tam-g" data-gadget="parcelas-6"' in pagina
     assert pagina.count('class="g-fatura-linha"') >= 2
+
+
+def test_parcelas_futuras_mostram_de_qual_cartao(cliente, ana, cartoes):
+    xp, nu = cartoes
+    registrar_texto(ana, "tv 1200 em 12x", cartao_padrao=xp, agora=AGORA)
+    registrar_texto(ana, "fone 300 em 3x @nubank", cartao_padrao=xp, agora=AGORA)
+    resumo = resumo_inicio(ana, HOJE)
+    fev = resumo.meses_futuros[0]
+    assert {(c.apelido, v) for c, v in fev.por_cartao} == {("xp", 100_00), ("nubank", 100_00)}
+    pagina = cliente.get("/").content.decode()
+    assert 'class="g-mes-cartoes"' in pagina and "@nubank <span>R$ 100,00</span>" in pagina

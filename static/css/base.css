@@ -922,3 +922,12 @@ dialog.galeria::backdrop { background: rgba(15, 23, 20, .45); }
 .galeria-escolher { -webkit-tap-highlight-color: transparent; }
 .galeria-escolher:focus:not(:focus-visible) { outline: none; }
 .galeria-item:has(.galeria-escolher:active) .gadget { transform: scale(.97); transition: transform .12s ease; }
+.g-mes-cartoes { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 1px; }
+.g-mes-cartoes li { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 0.75rem; font-weight: 600; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-mes-cartoes li span { margin-left: auto; font-weight: 500; }
+.g-mes-cartoes .pinta { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.so-p > .g-mes-cartoes { margin-top: 6px; }
+.so-p > .g-mes-cartoes li { font-size: 0.8125rem; }
+.g-mes .g-mes-cartoes li { flex-wrap: wrap; white-space: normal; }
+.g-mes .g-mes-cartoes li span { flex-basis: 100%; margin-left: 13px; font-size: 0.6875rem; }
+.g-mes .g-mes-cartoes { gap: 4px; }
