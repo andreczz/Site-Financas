@@ -923,3 +923,10 @@ dialog.galeria::backdrop { background: rgba(15, 23, 20, .45); }
 .galeria-escolher:focus:not(:focus-visible) { outline: none; }
 .galeria-item:has(.galeria-escolher:active) .gadget { transform: scale(.97); transition: transform .12s ease; }
 .g-cartao { display: flex; align-items: center; gap: 6px; margin: -2px 0 8px; font-weight: 700; font-size: 0.9375rem; }
+.g-mes-cartoes { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 4px; }
+.g-mes-cartoes li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; font-size: 0.75rem; font-weight: 600; color: var(--suave); }
+.g-mes-cartoes li span { flex-basis: 100%; margin-left: 13px; font-size: 0.6875rem; font-weight: 500; }
+.g-mes-cartoes .pinta { flex: none; width: 8px; height: 8px; border-radius: 2px; }
+.so-p .g-mes-cartoes { margin-top: 6px; }
+.so-p .g-mes-cartoes li { font-size: 0.8125rem; }
+.so-p .g-mes-cartoes li span { flex-basis: auto; margin-left: auto; font-size: 0.75rem; }

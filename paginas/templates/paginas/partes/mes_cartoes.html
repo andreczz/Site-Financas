@@ -1,0 +1,9 @@
+{% load dinheiro visual %}
+{# Só no widget de todos os cartões: de qual cartão é cada parte do mês. #}
+{% if m.por_cartao %}
+  <ul class="g-mes-cartoes">
+    {% for cartao, valor in m.por_cartao %}
+      <li><i class="pinta {{ cartao|estilo_cartao }}"></i>@{{ cartao.apelido }}{% if m.por_cartao|length > 1 %} <span>{{ valor|brl }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+{% endif %}

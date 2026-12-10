@@ -54,6 +54,8 @@ def test_padrao_e_layout_salvo(ana, cartoes):
     assert not galeria[0].todos_na_tela
     # Parcelas futuras: um conjunto por cartão, nos três tamanhos.
     assert [g.nome for g in galeria[2].gadgets] == [
+        "Parcelas do próximo mês, todos os cartões", "Parcelas futuras, todos os cartões",
+        "Parcelas futuras, todos os cartões, 6 meses",
         "Parcelas do próximo mês @xp", "Parcelas futuras @xp", "Parcelas futuras, 6 meses @xp",
         "Parcelas do próximo mês @nubank", "Parcelas futuras @nubank", "Parcelas futuras, 6 meses @nubank",
     ]
@@ -100,8 +102,8 @@ def test_inicio_tem_editar_galeria_e_gadgets(cliente, cartoes):
     textos = re.sub(r"<[^>]+>", " ", pagina)
     assert "gadget" not in textos.lower()
     assert "inicio-personalizar.js" in pagina
-    # Na tela: 2 faturas, vencimentos e as parcelas de cada cartão. Na galeria: os outros 8.
-    assert pagina.count('data-gadget="') == 5 + 8
+    # Na tela: 2 faturas, vencimentos e as parcelas de cada cartão. Na galeria: os outros 11.
+    assert pagina.count('data-gadget="') == 5 + 11
     assert "Agenda de vencimentos" in pagina and "Parcelas futuras, 6 meses @nubank" in pagina
 
 
@@ -161,3 +163,18 @@ def test_parcelas_futuras_separadas_por_cartao(cliente, ana, cartoes):
     tela = cliente.get("/").content.decode().split("data-galeria")[0]
     bloco_nu = tela.split(f'data-gadget="parcelas-{nu.pk}"')[1]
     assert "@nubank" in bloco_nu.split("</section>")[0] and "R$ 200,00" in bloco_nu.split("</section>")[0]
+
+
+def test_parcelas_de_todos_os_cartoes_mostram_cada_cartao(cliente, ana, cartoes):
+    xp, nu = cartoes
+    registrar_texto(ana, "tv 1200 em 12x", cartao_padrao=xp, agora=AGORA)
+    registrar_texto(ana, "fone 300 em 3x @nubank", cartao_padrao=xp, agora=AGORA)
+    fev = resumo_inicio(ana, HOJE).meses_futuros[0]
+    assert {(c.apelido, v) for c, v in fev.por_cartao} == {("xp", 100_00), ("nubank", 100_00)}
+    cliente.post("/inicio/layout/", {"layout": json.dumps([{"id": "parcelas-todos"}])})
+    tela = cliente.get("/").content.decode().split("data-galeria")[0]
+    assert "{#" not in tela and "#}" not in tela  # comentário do template não vaza para a tela
+    assert "Todos os cartões" in tela and "@nubank <span>R$ 100,00</span>" in tela
+    # Nos widgets de um cartão só, os meses não repetem o cartão.
+    cliente.post("/inicio/layout/", {"layout": json.dumps([{"id": f"parcelas-{xp.pk}"}])})
+    assert 'class="g-mes-cartoes"' not in cliente.get("/").content.decode().split("data-galeria")[0]

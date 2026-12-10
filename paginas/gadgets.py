@@ -19,6 +19,10 @@ CATALOGO = {
     "vencimento": ("vencimentos", "p", "Próximo vencimento", "A próxima fatura a pagar"),
     "vencimentos": ("vencimentos", "m", "Próximos vencimentos", "As próximas 4 faturas a pagar"),
     "agenda": ("vencimentos", "g", "Agenda de vencimentos", "As próximas 8 faturas a pagar"),
+    # Parcelas de todos os cartões juntos, com quanto é de cada cartão em cada mês.
+    "parcelas-todos-mes": ("futuras", "p", "Parcelas do próximo mês, todos os cartões", "Soma de todos os cartões"),
+    "parcelas-todos": ("futuras", "m", "Parcelas futuras, todos os cartões", "Os próximos 3 meses, por cartão"),
+    "parcelas-todos-6": ("futuras", "g", "Parcelas futuras, todos os cartões, 6 meses", "Os próximos 6 meses, por cartão"),
 }
 # Parcelas futuras: um conjunto por cartão. id: "<prefixo>-<id do cartão>".
 PARCELAS = {
