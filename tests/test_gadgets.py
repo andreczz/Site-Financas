@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 
 from faturas.resumo import resumo_inicio
 from faturas.servicos import cadastrar_cartao, registrar_texto
-from paginas.gadgets import Gadget, marcar_sozinhos, montar_gadgets, validar_layout
+from paginas.gadgets import montar_gadgets, validar_layout
 
 HOJE = date(2026, 12, 7)
 AGORA = datetime(2026, 12, 7, 12, tzinfo=ZoneInfo("America/Sao_Paulo"))
@@ -28,30 +28,15 @@ def cartoes(ana):
     return xp, nu
 
 
-def _ids(gadgets):
-    return [(g.id, g.tamanho, g.visivel, g.sozinho) for g in gadgets]
-
-
 # ---------- Regras ----------
 
-def _g(tamanho):
-    return Gadget("x", "fatura", tamanho, "x")
-
-
-@pytest.mark.parametrize("tamanhos, sozinhos", [
-    ("ppp", [False, False, True]),      # 3 cartões: o terceiro ocupa a linha toda
-    ("pmp", [True, False, True]),
-    ("pppp", [False, False, False, False]),
-    ("mg", [False, False]),
-])
-def test_pequeno_sem_par_ocupa_a_linha(tamanhos, sozinhos):
-    gadgets = [_g(t) for t in tamanhos]
-    marcar_sozinhos(gadgets)
-    assert [g.sozinho for g in gadgets] == sozinhos
+def test_pequeno_sozinho_nao_estica(ana, cartoes):
+    na_tela, _ = montar_gadgets(resumo_inicio(ana, HOJE), {"gadgets": ["vencimento", "faturas"]})
+    assert [g.tamanho for g in na_tela] == ["p", "m"]
 
 
 def _na_tela(gadgets):
-    return [(g.id, g.tamanho, g.sozinho) for g in gadgets]
+    return [(g.id, g.tamanho) for g in gadgets]
 
 
 def test_padrao_e_layout_salvo(ana, cartoes):
@@ -59,8 +44,8 @@ def test_padrao_e_layout_salvo(ana, cartoes):
     resumo = resumo_inicio(ana, HOJE)
     na_tela, galeria = montar_gadgets(resumo, [])
     assert _na_tela(na_tela) == [
-        (f"fatura-{xp.pk}", "p", False), (f"fatura-{nu.pk}", "p", False),
-        ("vencimentos", "m", False), ("parcelas", "m", False),
+        (f"fatura-{xp.pk}", "p"), (f"fatura-{nu.pk}", "p"),
+        ("vencimentos", "m"), ("parcelas", "m"),
     ]
     # A galeria tem todos os gadgets; os que já estão na tela ficam com a vaga vazia.
     assert [g.titulo for g in galeria] == ["Faturas", "Vencimentos", "Parcelas"]
@@ -70,7 +55,7 @@ def test_padrao_e_layout_salvo(ana, cartoes):
     salvo = {"gadgets": ["parcelas-6", f"fatura-{nu.pk}", "cartao-apagado", "vencimento", "faturas"]}
     na_tela, _ = montar_gadgets(resumo, salvo)
     assert _na_tela(na_tela) == [
-        ("parcelas-6", "g", False), (f"fatura-{nu.pk}", "p", False), ("vencimento", "p", False), ("faturas", "m", False),
+        ("parcelas-6", "g"), (f"fatura-{nu.pk}", "p"), ("vencimento", "p"), ("faturas", "m"),
     ]
     # Tudo removido: o Início fica só com o Registro rápido.
     assert montar_gadgets(resumo, {"gadgets": []})[0] == []

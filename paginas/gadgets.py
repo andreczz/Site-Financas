@@ -31,7 +31,6 @@ class Gadget:
     nome: str
     descricao: str = ""
     fatura: object = None  # FaturaDoCartao, no gadget de um cartão só
-    sozinho: bool = False  # pequeno sem par na linha: ocupa a largura toda
 
     @property
     def nome_curto(self) -> str:
@@ -78,26 +77,9 @@ def montar_gadgets(resumo, layout) -> tuple[list[Gadget], list[GrupoGaleria]]:
         g = todos.pop(gid, None) if isinstance(gid, str) else None
         if g is not None:  # cartão apagado some sozinho
             na_tela.append(g)
-    marcar_sozinhos(na_tela)
     ids_na_tela = {g.id for g in na_tela}
     galeria = [GrupoGaleria(titulo, [g for g in ordem_galeria if g.tipo == tipo], ids_na_tela) for titulo, tipo in GRUPOS]
     return na_tela, [grupo for grupo in galeria if grupo.gadgets]
-
-
-def marcar_sozinhos(gadgets: list[Gadget]) -> None:
-    """Um gadget pequeno que ficaria sozinho na linha passa a ocupar a largura toda."""
-    i = 0
-    while i < len(gadgets):
-        g = gadgets[i]
-        g.sozinho = False
-        if g.tamanho == "p":
-            proximo = gadgets[i + 1] if i + 1 < len(gadgets) else None
-            if proximo is not None and proximo.tamanho == "p":
-                proximo.sozinho = False
-                i += 2
-                continue
-            g.sozinho = True
-        i += 1
 
 
 def validar_layout(dados, resumo) -> dict:

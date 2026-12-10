@@ -14,16 +14,10 @@
   function gadgets() { return Array.prototype.slice.call(grade.querySelectorAll("[data-gadget]")); }
   function pequeno(g) { return g.getAttribute("data-tamanho") === "p"; }
 
-  // Um pequeno sem outro pequeno ao lado ocupa a largura toda (mesma regra do servidor).
+  // Depois de cada mudança: aviso de Início vazio e grupos vazios da galeria.
+  // Espaço em branco ao lado de um gadget pequeno é escolha da pessoa, como no iPhone.
   function arrumar() {
     var lista = gadgets();
-    for (var i = 0; i < lista.length; i++) {
-      var g = lista[i];
-      g.classList.remove("sozinho");
-      if (!pequeno(g)) continue;
-      if (lista[i + 1] && pequeno(lista[i + 1])) { lista[i + 1].classList.remove("sozinho"); i++; continue; }
-      g.classList.add("sozinho");
-    }
     aviso.hidden = lista.length > 0;
     var algum = false;
     galeria.querySelectorAll("[data-grupo]").forEach(function (grupo) {
@@ -68,7 +62,6 @@
 
   function remover(g) {
     var vaga = galeria.querySelector('[data-vaga="' + g.getAttribute("data-gadget") + '"]');
-    g.classList.remove("sozinho");
     vaga.insertBefore(g, vaga.querySelector(".galeria-nome"));
     vaga.hidden = false;
     arrumar();
@@ -142,7 +135,7 @@
     var alvo = sob && sob.closest("[data-gadget]");
     if (!alvo || alvo === arrastado || !grade.contains(alvo)) return;
     var r = alvo.getBoundingClientRect();
-    var lado = pequeno(alvo) && !alvo.classList.contains("sozinho");
+    var lado = pequeno(alvo);
     var antes = lado ? e.clientX < r.left + r.width / 2 : e.clientY < r.top + r.height / 2;
     if (antes) alvo.before(arrastado); else alvo.after(arrastado);
     arrumar();

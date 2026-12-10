@@ -820,7 +820,7 @@ button.abrir-calendario[aria-expanded="true"] { background: var(--cedula-tom); }
 
 /* ================= Início: gadgets e modo Editar ================= */
 .gadget.tam-p { grid-column: span 1; }
-.gadget.tam-m, .gadget.tam-g, .gadget.sozinho { grid-column: span 2; }
+.gadget.tam-m, .gadget.tam-g { grid-column: span 2; }
 .tam-p :is(.so-m, .so-g, .so-mg), .tam-m :is(.so-p, .so-g), .tam-g :is(.so-p, .so-m) { display: none !important; }
 a.g-link { display: block; }
 .grade-gadgets:not(.editando) .gadget.tam-p a.g-link { margin: -12px -14px -14px; padding: 12px 14px 14px; border-radius: 18px; }
