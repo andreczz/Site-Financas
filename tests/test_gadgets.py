@@ -46,25 +46,33 @@ def test_padrao_e_layout_salvo(ana, cartoes):
     na_tela, galeria = montar_gadgets(resumo, [])
     assert _na_tela(na_tela) == [
         (f"fatura-{xp.pk}", "p"), (f"fatura-{nu.pk}", "p"),
-        ("vencimentos", "m"), ("parcelas", "m"),
+        ("vencimentos", "m"), (f"parcelas-{xp.pk}", "m"), (f"parcelas-{nu.pk}", "m"),
     ]
     # A galeria tem todos os gadgets; os que já estão na tela ficam com a vaga vazia.
     assert [g.titulo for g in galeria] == ["Faturas", "Vencimentos", "Parcelas"]
     assert [g.id for g in galeria[0].gadgets] == [f"fatura-{xp.pk}", f"fatura-{nu.pk}", "faturas", "faturas-detalhe"]
     assert not galeria[0].todos_na_tela
+    # Parcelas futuras: um conjunto por cartão, nos três tamanhos.
+    assert [g.nome for g in galeria[2].gadgets] == [
+        "Parcelas do próximo mês @xp", "Parcelas futuras @xp", "Parcelas futuras, 6 meses @xp",
+        "Parcelas do próximo mês @nubank", "Parcelas futuras @nubank", "Parcelas futuras, 6 meses @nubank",
+    ]
 
-    salvo = {"gadgets": [{"id": "parcelas-6"}, {"id": f"fatura-{nu.pk}", "col": 2}, {"id": "cartao-apagado"},
+    salvo = {"gadgets": [{"id": f"parcelas-6-{xp.pk}"}, {"id": f"fatura-{nu.pk}", "col": 2}, {"id": "cartao-apagado"},
                          {"id": "vencimento", "col": 1}, {"id": "faturas", "col": 2}]}
     na_tela, _ = montar_gadgets(resumo, salvo)
     # O lado só vale para os pequenos.
     assert [g.col for g in na_tela] == [None, 2, 1, None]
     assert _na_tela(na_tela) == [
-        ("parcelas-6", "g"), (f"fatura-{nu.pk}", "p"), ("vencimento", "p"), ("faturas", "m"),
+        (f"parcelas-6-{xp.pk}", "g"), (f"fatura-{nu.pk}", "p"), ("vencimento", "p"), ("faturas", "m"),
     ]
     # Tudo removido: o Início fica só com o Registro rápido.
     assert montar_gadgets(resumo, {"gadgets": []})[0] == []
     # Formato antigo ou estragado: volta ao padrão.
-    assert len(montar_gadgets(resumo, [{"id": "futuras"}])[0]) == 4
+    assert len(montar_gadgets(resumo, [{"id": "futuras"}])[0]) == 5
+    # Layout salvo com o widget de parcelas de antes (todos os cartões): vira um por cartão.
+    na_tela, _ = montar_gadgets(resumo, {"gadgets": [{"id": "vencimento"}, {"id": "parcelas"}]})
+    assert _na_tela(na_tela) == [("vencimento", "p"), (f"parcelas-{xp.pk}", "m"), (f"parcelas-{nu.pk}", "m")]
 
 
 @pytest.mark.parametrize("dados", [
@@ -92,14 +100,14 @@ def test_inicio_tem_editar_galeria_e_gadgets(cliente, cartoes):
     textos = re.sub(r"<[^>]+>", " ", pagina)
     assert "gadget" not in textos.lower()
     assert "inicio-personalizar.js" in pagina
-    # Na tela: 2 faturas, vencimentos, parcelas. Na galeria: os outros 6, com prévia.
-    assert pagina.count('data-gadget="') == 4 + 6
-    assert "Agenda de vencimentos" in pagina and "Parcelas futuras, 6 meses" in pagina
+    # Na tela: 2 faturas, vencimentos e as parcelas de cada cartão. Na galeria: os outros 8.
+    assert pagina.count('data-gadget="') == 5 + 8
+    assert "Agenda de vencimentos" in pagina and "Parcelas futuras, 6 meses @nubank" in pagina
 
 
 def test_salvar_e_restaurar(cliente, ana, cartoes):
     xp, nu = cartoes
-    itens = [{"id": "agenda"}, {"id": f"fatura-{xp.pk}", "col": 2}, {"id": "parcelas-mes", "col": 1}]
+    itens = [{"id": "agenda"}, {"id": f"fatura-{xp.pk}", "col": 2}, {"id": f"parcelas-mes-{nu.pk}", "col": 1}]
     assert cliente.post("/inicio/layout/", {"layout": json.dumps(itens)}).status_code == 200
     ana.refresh_from_db()
     assert ana.layout_inicio == {"gadgets": itens}
@@ -133,19 +141,23 @@ def test_salvar_exige_login_e_post(client, cliente):
 def test_cada_gadget_mostra_o_seu_tamanho(cliente, ana, cartoes):
     xp, _ = cartoes
     registrar_texto(ana, "tv 1200 em 12x", cartao_padrao=xp, agora=AGORA)
-    cliente.post("/inicio/layout/", {"layout": json.dumps([{"id": "parcelas"}, {"id": "parcelas-6"}, {"id": "faturas-detalhe"}])})
+    cliente.post("/inicio/layout/", {"layout": json.dumps(
+        [{"id": f"parcelas-{xp.pk}"}, {"id": f"parcelas-6-{xp.pk}"}, {"id": "faturas-detalhe"}])})
     pagina = cliente.get("/").content.decode()
-    assert 'class="gadget tam-m" data-gadget="parcelas"' in pagina
-    assert 'class="gadget tam-g" data-gadget="parcelas-6"' in pagina
+    assert f'class="gadget tam-m" data-gadget="parcelas-{xp.pk}"' in pagina
+    assert f'class="gadget tam-g" data-gadget="parcelas-6-{xp.pk}"' in pagina
     assert pagina.count('class="g-fatura-linha"') >= 2
 
 
-def test_parcelas_futuras_mostram_de_qual_cartao(cliente, ana, cartoes):
+def test_parcelas_futuras_separadas_por_cartao(cliente, ana, cartoes):
     xp, nu = cartoes
     registrar_texto(ana, "tv 1200 em 12x", cartao_padrao=xp, agora=AGORA)
     registrar_texto(ana, "fone 300 em 3x @nubank", cartao_padrao=xp, agora=AGORA)
     resumo = resumo_inicio(ana, HOJE)
-    fev = resumo.meses_futuros[0]
-    assert {(c.apelido, v) for c, v in fev.por_cartao} == {("xp", 100_00), ("nubank", 100_00)}
-    pagina = cliente.get("/").content.decode()
-    assert 'class="g-mes-cartoes"' in pagina and "@nubank <span>R$ 100,00</span>" in pagina
+    f_xp, f_nu = resumo.faturas
+    assert (f_xp.total_futuro, f_nu.total_futuro) == (1100_00, 200_00)
+    # Cada cartão conta a partir do mês seguinte à sua fatura aberta (xp vence em jan, nubank em jan).
+    assert [(m.rotulo, m.total) for m in f_nu.meses_curtos] == [("fev", 100_00), ("mar", 100_00), ("abr", 0)]
+    tela = cliente.get("/").content.decode().split("data-galeria")[0]
+    bloco_nu = tela.split(f'data-gadget="parcelas-{nu.pk}"')[1]
+    assert "@nubank" in bloco_nu.split("</section>")[0] and "R$ 200,00" in bloco_nu.split("</section>")[0]

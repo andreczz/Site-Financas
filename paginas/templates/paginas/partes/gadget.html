@@ -3,6 +3,6 @@
   <div class="g-conteudo">
     {% if g.tipo == "fatura" %}{% include "paginas/partes/gadget_fatura.html" with f=g.fatura %}
     {% elif g.tipo == "vencimentos" %}{% include "paginas/partes/gadget_vencimentos.html" %}
-    {% else %}{% include "paginas/partes/gadget_futuras.html" %}{% endif %}
+    {% else %}{% include "paginas/partes/gadget_futuras.html" with f=g.fatura %}{% endif %}
   </div>
 </section>

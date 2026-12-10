@@ -19,9 +19,12 @@ CATALOGO = {
     "vencimento": ("vencimentos", "p", "Próximo vencimento", "A próxima fatura a pagar"),
     "vencimentos": ("vencimentos", "m", "Próximos vencimentos", "As próximas 4 faturas a pagar"),
     "agenda": ("vencimentos", "g", "Agenda de vencimentos", "As próximas 8 faturas a pagar"),
-    "parcelas-mes": ("futuras", "p", "Parcelas do próximo mês", "O que já está contratado para o mês que vem"),
-    "parcelas": ("futuras", "m", "Parcelas futuras", "Os próximos 3 meses"),
-    "parcelas-6": ("futuras", "g", "Parcelas futuras, 6 meses", "Os próximos 6 meses"),
+}
+# Parcelas futuras: um conjunto por cartão. id: "<prefixo>-<id do cartão>".
+PARCELAS = {
+    "parcelas-mes": ("p", "Parcelas do próximo mês", "O que já está contratado para o mês que vem"),
+    "parcelas": ("m", "Parcelas futuras", "Os próximos 3 meses"),
+    "parcelas-6": ("g", "Parcelas futuras, 6 meses", "Os próximos 6 meses"),
 }
 GRUPOS = [("Faturas", "fatura"), ("Vencimentos", "vencimentos"), ("Parcelas", "futuras")]
 
@@ -39,7 +42,7 @@ class Gadget:
     @property
     def nome_curto(self) -> str:
         """Para a barra de edição, que é estreita nos gadgets pequenos."""
-        return f"@{self.fatura.cartao.apelido}" if self.fatura else self.nome
+        return f"@{self.fatura.cartao.apelido}" if self.tipo == "fatura" and self.fatura else self.nome
 
 
 def catalogo(resumo) -> dict[str, Gadget]:
@@ -52,11 +55,30 @@ def catalogo(resumo) -> dict[str, Gadget]:
     }
     for gid, (tipo, tamanho, nome, descricao) in CATALOGO.items():
         gadgets[gid] = Gadget(gid, tipo, tamanho, nome, descricao)
+    for f in resumo.faturas:
+        for prefixo, (tamanho, nome, descricao) in PARCELAS.items():
+            gid = f"{prefixo}-{f.cartao.pk}"
+            gadgets[gid] = Gadget(gid, "futuras", tamanho, f"{nome} @{f.cartao.apelido}", descricao, fatura=f)
     return gadgets
 
 
+def _trocar_antigos(itens, resumo) -> list:
+    """Layouts salvos antes das parcelas por cartão: o widget único vira um por cartão."""
+    novos = []
+    for item in itens:
+        gid = item if isinstance(item, str) else item.get("id") if isinstance(item, dict) else None
+        if gid in PARCELAS:
+            novos += [{"id": f"{gid}-{f.cartao.pk}"} for f in resumo.faturas]
+        else:
+            novos.append(item)
+    return novos
+
+
 def ids_padrao(resumo) -> list[str]:
-    return [f"fatura-{f.cartao.pk}" for f in resumo.faturas] + ["vencimentos", "parcelas"]
+    return (
+        [f"fatura-{f.cartao.pk}" for f in resumo.faturas] + ["vencimentos"]
+        + [f"parcelas-{f.cartao.pk}" for f in resumo.faturas]
+    )
 
 
 @dataclass
@@ -75,7 +97,7 @@ def montar_gadgets(resumo, layout) -> tuple[list[Gadget], list[GrupoGaleria]]:
     todos = catalogo(resumo)
     ordem_galeria = list(todos.values())
     salvos = layout.get("gadgets") if isinstance(layout, dict) else None
-    itens = salvos if isinstance(salvos, list) else ids_padrao(resumo)
+    itens = _trocar_antigos(salvos, resumo) if isinstance(salvos, list) else ids_padrao(resumo)
     na_tela = []
     for item in itens:
         gid, col = (item, None) if isinstance(item, str) else (

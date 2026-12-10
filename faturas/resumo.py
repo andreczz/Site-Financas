@@ -25,6 +25,17 @@ class FaturaDoCartao:
     total: int
     meta: int | None
     dias_fechamento: int
+    # Parcelas já contratadas deste cartão, a partir do mês seguinte ao da fatura aberta.
+    meses_futuros: list = field(default_factory=list)
+    total_futuro: int = 0
+
+    @property
+    def meses_curtos(self) -> list:
+        return self.meses_futuros[:3]
+
+    @property
+    def proximo_mes(self):
+        return self.meses_futuros[0] if self.meses_futuros else None
 
     @property
     def meta_percentual(self) -> int | None:
@@ -73,7 +84,6 @@ class MesFuturo:
     total: int
     altura: int = 0  # 0 a 10, para a coluna do gráfico com todos os meses (gadget grande)
     altura_curta: int = 0  # o mesmo, comparando só os 3 primeiros meses (gadget médio)
-    por_cartao: list = field(default_factory=list)  # [(cartão, total)] dos cartões com parcela no mês
 
     @property
     def rotulo(self) -> str:
@@ -117,7 +127,7 @@ def resumo_inicio(usuario, hoje: date, meses: int = 6) -> ResumoInicio:
 
     # Mês seguinte ao do vencimento mais cedo entre as faturas abertas: início do gráfico.
     futuros: dict[tuple[int, int], int] = defaultdict(int)
-    futuros_cartao: dict[tuple[int, int], list] = defaultdict(list)
+    futuros_do_cartao: dict[int, dict[tuple[int, int], int]] = defaultdict(lambda: defaultdict(int))
     for cartao in cartoes:
         linha = cartao.linha
         aberta = linha.enquadrar(hoje).ciclo
@@ -140,7 +150,7 @@ def resumo_inicio(usuario, hoje: date, meses: int = 6) -> ResumoInicio:
         for (cartao_id, vencimento), total in totais.items():
             if cartao_id == cartao.pk and vencimento > aberta.vencimento and total:
                 futuros[(vencimento.year, vencimento.month)] += total
-                futuros_cartao[(vencimento.year, vencimento.month)].append((cartao, total))
+                futuros_do_cartao[cartao.pk][(vencimento.year, vencimento.month)] += total
                 resumo.total_futuro += total
 
     pendentes = Estorno.objects.filter(cartao__in=cartoes, fatura__isnull=True).aggregate(
@@ -152,16 +162,24 @@ def resumo_inicio(usuario, hoje: date, meses: int = 6) -> ResumoInicio:
     resumo.vencimentos = resumo.vencimentos[:8]  # o gadget mostra 1, 4 ou 8, conforme o tamanho
 
     primeiro = min(f.ciclo.vencimento for f in resumo.faturas)
-    ano, mes = primeiro.year, primeiro.month
+    resumo.meses_futuros = _meses_depois(primeiro, futuros, meses)
+    for f in resumo.faturas:  # cada cartão tem os seus widgets de parcelas futuras
+        do_cartao = futuros_do_cartao[f.cartao.pk]
+        f.meses_futuros = _meses_depois(f.ciclo.vencimento, do_cartao, meses)
+        f.total_futuro = sum(do_cartao.values())
+    return resumo
+
+
+def _meses_depois(vencimento: date, totais: dict, meses: int) -> list[MesFuturo]:
+    """Os `meses` seguintes ao mês do vencimento, com a altura das colunas do gráfico."""
+    lista, ano, mes = [], vencimento.year, vencimento.month
     for _ in range(meses):
         ano, mes = (ano + 1, 1) if mes == 12 else (ano, mes + 1)
-        resumo.meses_futuros.append(MesFuturo(
-            ano, mes, futuros.get((ano, mes), 0), por_cartao=futuros_cartao.get((ano, mes), []),
-        ))
-    maior = max((m.total for m in resumo.meses_futuros), default=0)
-    for m in resumo.meses_futuros:
+        lista.append(MesFuturo(ano, mes, totais.get((ano, mes), 0)))
+    maior = max((m.total for m in lista), default=0)
+    for m in lista:
         m.altura = round(m.total * 10 / maior) if maior else 0
-    maior_curto = max((m.total for m in resumo.meses_futuros[:3]), default=0)
-    for m in resumo.meses_futuros[:3]:
+    maior_curto = max((m.total for m in lista[:3]), default=0)
+    for m in lista[:3]:
         m.altura_curta = round(m.total * 10 / maior_curto) if maior_curto else 0
-    return resumo
+    return lista
