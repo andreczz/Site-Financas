@@ -6,7 +6,7 @@
 {% block topo_direita %}<a class="link-acao" href="{% url 'faturas:painel' %}">Voltar</a>{% endblock %}
 
 {% block conteudo %}
-  <p class="intro">Baixe a fatura em PDF no app do banco e envie aqui. O app lê as compras e mostra tudo para você conferir antes de registrar. Por enquanto, funciona com o cartão XP.</p>
+  <p class="intro">Baixe a fatura em PDF no app do banco e envie aqui. O app lê as compras e mostra tudo para você conferir antes de registrar. Feito com a fatura do XP; outros bancos podem funcionar ou não, e nada é gravado sem a sua conferência.</p>
 
   <form method="post" enctype="multipart/form-data" novalidate>
     {% csrf_token %}

@@ -53,9 +53,23 @@ def test_pdf_sem_senha_tambem_funciona():
     assert ler_fatura(fatura_xp(senha=None), "").vencimento == NOV
 
 
-def test_fatura_de_outro_banco_e_recusada():
-    with pytest.raises(ErroLeitura, match="só lê faturas do cartão XP"):
-        interpretar_xp("Nubank\nVencimento 01/11/2026\n01/10/26 LOJA 10,00 0,00\n")
+def test_outro_banco_no_mesmo_jeito_tambem_e_lido():
+    lida = interpretar_xp("Outro Banco\nData de vencimento: 10/01/2027\nTotal da fatura R$ 30,00\n"
+                          "28/12 LOJA A R$ 10,00\n05/01 LOJA B PARC 02/03 20,00\n")
+    assert lida.banco == "" and lida.total_devido == 30_00
+    assert [(l.data, l.descricao, l.valor_centavos, l.parcela, l.de) for l in lida.compras] == [
+        (date(2026, 12, 28), "LOJA A", 10_00, None, None),  # sem ano: dezembro é do ano anterior
+        (date(2027, 1, 5), "LOJA B", 20_00, 2, 3),
+    ]
+
+
+@pytest.mark.parametrize("texto", [
+    "Um PDF qualquer sem vencimento\n01/10/26 LOJA 10,00\n",
+    "Vencimento 01/11/2026\nNenhuma linha de compra aqui\n",
+])
+def test_formato_desconhecido_avisa_que_nao_conseguiu_ler(texto):
+    with pytest.raises(ErroLeitura, match="Não consegui ler as compras desse PDF"):
+        interpretar_xp(texto)
 
 
 # ---------- Conferência e gravação ----------

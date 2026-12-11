@@ -371,7 +371,7 @@ class ImportarFaturaForm(SemDoisPontos, forms.Form):
     senha = forms.CharField(
         label="Senha do arquivo", required=False, strip=False,
         widget=forms.PasswordInput(attrs={"autocomplete": "off", "inputmode": "numeric"}),
-        help_text="A do PDF, que o banco informa (no XP, costumam ser os primeiros dígitos do CPF). Não fica guardada.",
+        help_text="A do PDF, que o banco informa (costuma ser parte do CPF). Não fica guardada.",
     )
 
     def __init__(self, *args, usuario, **kwargs):

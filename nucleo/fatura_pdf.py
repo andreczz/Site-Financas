@@ -1,4 +1,7 @@
-"""Leitura da fatura em PDF que o banco envia (por enquanto, a do cartão XP).
+"""Leitura da fatura em PDF que o banco envia.
+
+Feita a partir da fatura do cartão XP, mas tenta qualquer banco: se encontrar o
+vencimento e as linhas de compra, segue; se não, avisa que não conseguiu ler.
 
 O PDF traz o texto de verdade (não é foto), então não precisa de IA: o arquivo é aberto
 com a senha, o texto sai com a pypdf e regras fixas reconhecem cada linha de compra.
@@ -78,17 +81,29 @@ def extrair_texto(conteudo: bytes, senha: str) -> str:
     return texto
 
 
-# 01/06/26 MP *MERCADOLIVRE - Parcela 5/10 669,90 0,00
+_VALOR = r"-?\s?(?:R\$\s?)?[\d.]*\d,\d{2}"
+# 01/06/26 MP *MERCADOLIVRE - Parcela 5/10 669,90 0,00  (XP: valor em R$ e em US$)
+# 01/06 LOJA 10,00  ou  01/06/2026 LOJA R$ 10,00         (outros bancos: um valor só)
 _RE_LINHA = re.compile(
-    r"^\s*(\d{2})/(\d{2})/(\d{2})\s+(.+?)\s+(-?\s?[\d.]*\d,\d{2})\s+(-?\s?[\d.]*\d,\d{2})\s*$"
+    rf"^\s*(\d{{2}})/(\d{{2}})(?:/(\d{{2}}|\d{{4}}))?\s+(.+?)\s+({_VALOR})(?:\s+({_VALOR}))?\s*$"
 )
-_RE_PARCELA = re.compile(r"\s*-?\s*Parcela\s+(\d{1,2})\s*/\s*(\d{1,2})\s*$", re.IGNORECASE)
-_RE_VENCIMENTO = re.compile(r"Vencimento\s*(\d{2})/(\d{2})/(\d{4})", re.IGNORECASE)
-_RE_TOTAL = re.compile(r"Valor total devido\s*(-?[\d.]*\d,\d{2})", re.IGNORECASE)
+_RE_PARCELA = re.compile(
+    r"\s*-?\s*\b(?:Parcela|Parc)\.?\s*(\d{1,2})\s*(?:/|de)\s*(\d{1,2})\s*$", re.IGNORECASE
+)
+_RE_VENCIMENTO = re.compile(
+    r"(?:Data de vencimento|Vencimento|Vence em)\s*:?\s*(\d{2})/(\d{2})/(\d{4})", re.IGNORECASE
+)
+_RE_TOTAL = re.compile(
+    r"(?:Valor total devido|Total da fatura|Total a pagar)\s*:?\s*(-?(?:R\$\s?)?[\d.]*\d,\d{2})", re.IGNORECASE
+)
+NAO_LEU = (
+    "Não consegui ler as compras desse PDF. O formato desse banco ainda não é reconhecido; "
+    "por enquanto, registre as compras pelo app."
+)
 
 
 def _centavos(texto: str) -> int:
-    texto = texto.replace(" ", "")
+    texto = texto.replace(" ", "").replace("R$", "")
     negativo = texto.startswith("-")
     try:
         valor = texto_para_centavos(texto.lstrip("-"))
@@ -97,8 +112,8 @@ def _centavos(texto: str) -> int:
     return -valor if negativo else valor
 
 
-_RE_INICIO = re.compile(r"^\s*\d{2}/\d{2}/\d{2}(?!\d)")
-_RE_FIM = re.compile(r"-?\s?[\d.]*\d,\d{2}\s+-?\s?[\d.]*\d,\d{2}\s*$")
+_RE_INICIO = re.compile(r"^\s*\d{2}/\d{2}(?:/\d{2}(?!\d)|/\d{4})?(?![\d/])")
+_RE_FIM = re.compile(rf"{_VALOR}\s*$")
 
 
 def _registros(texto: str):
@@ -118,16 +133,16 @@ def _registros(texto: str):
         i = j
 
 
-def interpretar_xp(texto: str) -> FaturaLida:
-    """Reconhece a fatura do cartão XP: vencimento, total devido e cada linha."""
-    if "XP" not in texto.upper():
-        raise ErroLeitura("Por enquanto o app só lê faturas do cartão XP.")
+def interpretar(texto: str) -> FaturaLida:
+    """Vencimento, total devido e cada linha de compra. Feito com a fatura do XP."""
     venc = _RE_VENCIMENTO.search(texto)
     if not venc:
-        raise ErroLeitura("Não encontrei a data de vencimento nesse PDF. Ele é mesmo uma fatura do XP?")
+        raise ErroLeitura(NAO_LEU)
     dia, mes, ano = (int(x) for x in venc.groups())
+    vencimento = date(ano, mes, dia)
     total = _RE_TOTAL.search(texto)
-    lida = FaturaLida("XP", date(ano, mes, dia), _centavos(total.group(1)) if total else None)
+    banco = "XP" if re.search(r"\bXP\b", texto) else ""
+    lida = FaturaLida(banco, vencimento, _centavos(total.group(1)) if total else None)
 
     for bruta in _registros(texto):
         m = _RE_LINHA.match(bruta)
@@ -135,7 +150,11 @@ def interpretar_xp(texto: str) -> FaturaLida:
             continue  # cabeçalhos, subtotais, rodapés e telefones
         d, mm, aa, descricao, reais, _dolares = m.groups()
         try:
-            data = date(2000 + int(aa), int(mm), int(d))
+            if aa:
+                ano_compra = int(aa) if len(aa) == 4 else 2000 + int(aa)
+            else:  # sem o ano: o da compra é o do vencimento, ou o anterior se o mês passou dele
+                ano_compra = vencimento.year - (1 if int(mm) > vencimento.month else 0)
+            data = date(ano_compra, int(mm), int(d))
             valor = _centavos(reais)
         except ValueError:
             continue
@@ -151,9 +170,12 @@ def interpretar_xp(texto: str) -> FaturaLida:
             lida.linhas.append(LinhaLida(data, descricao[:120], valor, parcela, de))
 
     if not lida.compras:
-        raise ErroLeitura("Não encontrei nenhuma compra nesse PDF.")
+        raise ErroLeitura(NAO_LEU)
     return lida
 
 
+interpretar_xp = interpretar  # nome antigo
+
+
 def ler_fatura(conteudo: bytes, senha: str) -> FaturaLida:
-    return interpretar_xp(extrair_texto(conteudo, senha))
+    return interpretar(extrair_texto(conteudo, senha))
