@@ -65,6 +65,14 @@ def fatura_xp(linhas=LINHAS_PADRAO, vencimento="01/11/2026", total="2.853,78", s
         y -= 13
     c.drawString(40, y, "Subtotal"); c.drawRightString(largura - 90, y, total)
     c.drawString(40, y - 40, "+ 55 11 4003-3710 (Capitais e regiões metropolitanas)")
+    # Parte do boleto, como no PDF real: a data de vencimento e, logo depois, valores de resumo.
+    c.showPage()
+    c.setFont("Helvetica", 8)
+    c.drawString(40, altura - 50, "Vencimento"); c.drawString(200, altura - 50, vencimento)
+    c.drawString(40, altura - 64, "Pagamento total"); c.drawRightString(largura - 40, altura - 64, total)
+    c.drawString(40, altura - 78, "Resumo da sua fatura Cartão XP Visa Infinite R$")
+    c.drawString(40, altura - 92, "Total da fatura anterior"); c.drawRightString(largura - 40, altura - 92, "5.139,09")
+    c.drawString(40, altura - 106, "Pagamento mínimo"); c.drawRightString(largura - 40, altura - 106, "563,42")
     c.save()
 
     if not senha:

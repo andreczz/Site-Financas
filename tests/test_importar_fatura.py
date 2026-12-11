@@ -31,6 +31,17 @@ def test_le_o_pdf_com_senha():
     assert len(lida.linhas) == len(LINHAS_PADRAO)
 
 
+def test_resumo_e_boleto_nao_viram_compra():
+    # No PDF real, "Pagamento total" e "Total da fatura anterior" vinham logo depois da data
+    # de vencimento e eram lidos como compras, somando R$ 16 mil numa fatura de R$ 5,6 mil.
+    lida = ler_fatura(fatura_xp(), "12345")
+    assert sum(l.valor_centavos for l in lida.compras) == lida.total_devido
+    assert not any("Pagamento" in l.descricao or "Total" in l.descricao for l in lida.compras)
+    texto_linha = ("Cartão XP\nVencimento 01/11/2026\n01/11/26 Pagamento total 5.634,19\n"
+                   "01/06/26 LOJA 10,00 0,00\n")
+    assert [l.descricao for l in interpretar_xp(texto_linha).compras] == ["LOJA"]
+
+
 def test_texto_com_a_linha_inteira_junta():
     texto = ("Cartão XP\nVencimento 01/11/2026\nValor total devido 5.634,19\n"
              "01/06/26 MP *MERCADOLIVRE - Parcela 5/10 669,90 0,00\nSubtotal 5.634,19\n")

@@ -113,6 +113,11 @@ def _centavos(texto: str) -> int:
 
 
 _RE_INICIO = re.compile(r"^\s*\d{2}/\d{2}(?:/\d{2}(?!\d)|/\d{4})?(?![\d/])")
+_RE_SO_DATA_LONGA = re.compile(r"^\s*\d{2}/\d{2}/\d{4}\s*$")
+# Linhas de resumo e do boleto que têm data e valor, mas não são compras.
+_RE_NAO_E_COMPRA = re.compile(
+    r"\b(total|subtotal|saldo|resumo|pagamento|vencimento|limite|encargos|juros|m[íi]nimo)\b", re.IGNORECASE
+)
 _RE_FIM = re.compile(rf"{_VALOR}\s*$")
 
 
@@ -122,7 +127,9 @@ def _registros(texto: str):
     linhas = [l.strip() for l in texto.splitlines() if l.strip()]
     i = 0
     while i < len(linhas):
-        if not _RE_INICIO.match(linhas[i]):
+        # Uma data completa sozinha numa linha (vencimento, fechamento) não começa uma compra:
+        # nas faturas as compras vêm com o ano curto (01/06/26) ou sem ano (01/06).
+        if not _RE_INICIO.match(linhas[i]) or _RE_SO_DATA_LONGA.match(linhas[i]):
             i += 1
             continue
         partes, j = [linhas[i]], i + 1
@@ -166,6 +173,8 @@ def interpretar(texto: str) -> FaturaLida:
             if not 1 <= parcela <= de:
                 parcela = de = None
         descricao = re.sub(r"\s+", " ", descricao).strip(" -")
+        if valor > 0 and _RE_NAO_E_COMPRA.search(descricao):
+            continue  # "Pagamento total", "Total da fatura anterior" e afins
         if descricao:
             lida.linhas.append(LinhaLida(data, descricao[:120], valor, parcela, de))
 
