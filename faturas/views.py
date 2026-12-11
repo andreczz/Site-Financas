@@ -25,7 +25,7 @@ from .models import Cartao, Estorno, Fatura, Parcela
 from .saldos import saldo_da_fatura
 from .servicos import (
     cadastrar_cartao, definir_cartao_padrao, hoje_do_usuario, personalizar_cartao,
-    cartao_sem_historico, registrar_parcelas_em_andamento, registrar_texto, simular_troca,
+    cartao_sem_historico, excluir_cartao, registrar_parcelas_em_andamento, registrar_texto, simular_troca,
 )
 from nucleo.dinheiro import formatar_brl
 
@@ -420,6 +420,22 @@ def _config_do_formulario(form) -> ConfigCartao | None:
     if not form.is_bound:
         return None
     return _config_de(form.data)
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def excluir_cartao_view(request, pk):
+    cartao = get_object_or_404(Cartao.objects.do_usuario(request.user), pk=pk)
+    if request.method == "POST":
+        apelido = cartao.apelido
+        excluir_cartao(request.user, cartao)
+        messages.success(request, f"Cartão @{apelido} excluído, com todas as compras e faturas dele.")
+        return redirect("faturas:cartoes")
+    return render(request, "faturas/cartao_excluir.html", {
+        "cartao": cartao,
+        "compras": cartao.compras.filter(cancelada_em__isnull=True).count(),
+        "faturas": cartao.faturas.count(),
+    })
 
 
 def _frase_inicio(troca) -> str:

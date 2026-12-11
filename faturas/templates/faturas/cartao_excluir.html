@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block titulo %}Excluir cartão · Site Finanças{% endblock %}
+{% block titulo_topo %}<h1 class="topo-titulo">Excluir cartão</h1>{% endblock %}
+{% block topo_direita %}<a class="link-acao" href="{% url 'faturas:editar_cartao' cartao.pk %}">Voltar</a>{% endblock %}
+
+{% block conteudo %}
+  <p class="intro">Isso apaga o cartão <strong>@{{ cartao.apelido }}</strong> e <strong>tudo que está nele</strong>:
+    {% if compras %}{{ compras }} compra{{ compras|pluralize }}, {% endif %}{{ faturas }} fatura{{ faturas|pluralize }}, parcelas, estornos e o histórico. Não dá para desfazer.</p>
+  {% if cartao.padrao %}<p class="dica">Ele é o seu cartão padrão. Outro cartão passa a ser o padrão.</p>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <div class="acoes-form">
+      <button type="submit" class="btn-perigo btn-cheio">Excluir @{{ cartao.apelido }} para sempre</button>
+      <a class="btn btn-texto btn-cheio" href="{% url 'faturas:editar_cartao' cartao.pk %}">Cancelar</a>
+    </div>
+  </form>
+{% endblock %}

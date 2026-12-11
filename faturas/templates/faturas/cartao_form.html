@@ -105,6 +105,9 @@
       <a class="btn btn-texto btn-cheio" href="{% url 'faturas:cartoes' %}">Cancelar</a>
     </div>
   </form>
+  {% if cartao %}
+    <p class="link-perigo"><a href="{% url 'faturas:excluir_cartao' cartao.pk %}">Excluir cartão</a></p>
+  {% endif %}
 {% endblock %}
 
 {% block scripts %}

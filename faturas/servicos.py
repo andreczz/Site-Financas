@@ -254,6 +254,25 @@ def definir_cartao_padrao(usuario, cartao: Cartao) -> None:
     cartao.padrao = True
 
 
+@transaction.atomic
+def excluir_cartao(usuario, cartao: Cartao) -> None:
+    """Apaga o cartão e tudo dele (faturas, compras, parcelas, estornos e histórico).
+    Se era o padrão, o próximo cartão da lista passa a ser."""
+    from .models import Estorno
+
+    _garantir_dono(usuario, cartao)
+    era_padrao = cartao.padrao
+    Estorno.objects.filter(cartao=cartao).delete()
+    Parcela.objects.filter(compra__cartao=cartao).delete()
+    Compra.objects.filter(cartao=cartao).delete()  # o histórico sai junto (cascata)
+    Fatura.objects.filter(cartao=cartao).delete()
+    cartao.delete()  # as regras antigas saem junto (cascata)
+    if era_padrao:
+        proximo = Cartao.objects.do_usuario(usuario).order_by("apelido").first()
+        if proximo:
+            definir_cartao_padrao(usuario, proximo)
+
+
 # ---------- Compras ----------
 
 @dataclass(frozen=True)

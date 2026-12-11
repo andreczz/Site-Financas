@@ -262,3 +262,43 @@ def test_correcao_leva_junto_a_fatura_com_valor_atual(ana):
     aberta = xp.linha.enquadrar(HOJE).ciclo
     fatura = Fatura.objects.get(cartao=xp)
     assert (fatura.vencimento, fatura.saldo_inicial_centavos) == (aberta.vencimento, 500_00)
+
+
+# ---------- Excluir cartão ----------
+
+@pytest.mark.django_db
+def test_excluir_cartao_apaga_tudo_dele_e_troca_o_padrao(cliente_ana, ana):
+    from faturas.correcoes import registrar_estorno
+    from faturas.models import Compra, Estorno, Parcela
+    xp = _xp(ana)
+    nu = cadastrar_cartao(ana, apelido="nu", instituicao="Nubank", dia_fechamento=3, dia_vencimento=10)
+    from faturas.servicos import definir_cartao_padrao
+    definir_cartao_padrao(ana, xp)
+    compra = registrar_texto(ana, "tv 1200 em 3x", cartao_padrao=xp).registradas[0].compra
+    registrar_texto(ana, "pizza 40 @nu", cartao_padrao=xp)
+    registrar_estorno(ana, compra, valor_centavos=100_00, confirmado_em=None)
+    personalizar_cartao(ana, xp, HOJE, dia_fechamento=3, dia_vencimento=15)  # cria regra antiga
+
+    assert "Excluir cartão" in cliente_ana.get(f"/fatura/cartoes/{xp.pk}/editar/").content.decode()
+    pagina = cliente_ana.get(f"/fatura/cartoes/{xp.pk}/excluir/").content.decode()
+    assert "1 compra" in pagina and "cartão padrão" in pagina
+    resposta = cliente_ana.post(f"/fatura/cartoes/{xp.pk}/excluir/", follow=True)
+    assert "Cartão @xp excluído" in resposta.content.decode()
+
+    assert not Cartao.objects.filter(pk=xp.pk).exists()
+    assert not Fatura.objects.filter(cartao_id=xp.pk).exists()
+    assert not RegraAnterior.objects.filter(cartao_id=xp.pk).exists()
+    assert not Estorno.objects.exists()
+    assert list(Compra.objects.values_list("descricao", flat=True)) == ["pizza"]  # o outro cartão fica
+    assert Parcela.objects.count() == 1
+    nu.refresh_from_db()
+    assert nu.padrao
+
+
+@pytest.mark.django_db
+def test_nao_exclui_cartao_de_outra_pessoa(client, ana):
+    xp = _xp(ana)
+    beto = get_user_model().objects.create_user("beto@exemplo.com", password="x")
+    client.force_login(beto)
+    assert client.post(f"/fatura/cartoes/{xp.pk}/excluir/").status_code == 404
+    assert Cartao.objects.filter(pk=xp.pk).exists()
