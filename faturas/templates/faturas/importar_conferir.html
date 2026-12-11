@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load dinheiro visual %}
+
+{% block titulo %}Conferir importação · Site Finanças{% endblock %}
+{% block titulo_topo %}<h1 class="topo-titulo">Conferir importação</h1>{% endblock %}
+{% block topo_direita %}<a class="link-acao" href="{% url 'faturas:importar' %}">Voltar</a>{% endblock %}
+
+{% block conteudo %}
+  <p class="intro">Fatura que vence em <strong>{{ vencimento|date:"d/m/Y" }}</strong>, cartão <strong>@{{ cartao.apelido }}</strong>.
+    {{ novas }} compra{{ novas|pluralize }} nova{{ novas|pluralize }}{% if registradas %} e {{ registradas }} já registrada{{ registradas|pluralize }} no app{% endif %}. Desmarque o que não quiser importar.</p>
+
+  {% if not confere %}
+    <div class="alerta">{% icone "alerta" %}<p>As compras lidas somam <strong>{{ soma|brl }}</strong>, mas o total devido no arquivo é <strong>{{ total_devido|brl }}</strong>. Pode ter alguma linha que o app não entendeu. Confira com a fatura antes de importar.</p></div>
+  {% endif %}
+  {% if saldo_inicial %}
+    <div class="alerta">{% icone "alerta" %}<p>Essa fatura tinha <strong>{{ saldo_inicial|brl }}</strong> informado como valor atual no cadastro do cartão. Ao importar, esse valor dá lugar às compras do arquivo, para nada contar em dobro.</p></div>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <section class="bloco">
+      <ol class="linhas importacao">
+        {% for it in itens %}
+          <li class="{% if it.situacao == 'registrada' %}ja-registrada{% endif %}">
+            <label>
+              <input type="checkbox" name="itens" value="{{ it.i }}"{% if it.situacao == "nova" %} checked{% endif %}>
+              <span class="l-desc"><strong>{{ it.descricao }}</strong>
+                <small>{{ it.data|date:"d/m/y" }}{% if it.parcela %}, parcela {{ it.parcela }} de {{ it.de }}{% if it.parcela > 1 %} (entram da {{ it.parcela }}ª à {{ it.de }}ª){% endif %}{% endif %}. {{ it.categoria }}{% if it.situacao == "registrada" %}. Já registrada no app{% endif %}</small></span>
+              <span class="l-valor">{{ it.valor|brl }}</span>
+            </label>
+          </li>
+        {% endfor %}
+      </ol>
+      <p class="dica">Compras lidas: <strong>{{ soma|brl }}</strong>{% if total_devido is not None %}. Total devido no arquivo: <strong>{{ total_devido|brl }}</strong>{% endif %}.</p>
+    </section>
+
+    {% if creditos %}
+      <section class="bloco">
+        <h2 class="lista-titulo">Pagamentos e créditos (não importados)</h2>
+        <ol class="linhas">
+          {% for c in creditos %}<li><span class="l-desc">{{ c.texto }}</span><span class="l-valor">{{ c.valor|brl }}</span></li>{% endfor %}
+        </ol>
+      </section>
+    {% endif %}
+
+    <div class="acoes-form">
+      <button type="submit" class="btn-cheio">Importar selecionadas</button>
+      <button type="submit" name="cancelar" value="1" class="btn-contorno">Cancelar</button>
+    </div>
+  </form>
+{% endblock %}

@@ -18,6 +18,7 @@ Implementação do projeto do site/app de suporte financeiro: controle de fatura
 | 7. Publicação gratuita para testes (Render + Neon + Brevo) | ✅ Concluída: no ar em site-financas-kned.onrender.com |
 | 6a. Crédito de estorno e parcelas em andamento | ✅ Concluída |
 | 8. Widgets fase B (editar o Início com galeria de widgets, no estilo do iPhone) | ✅ Concluída |
+| 9. Importar a fatura em PDF do banco (XP primeiro) | Em teste |
 
 ## Ideias para depois
 

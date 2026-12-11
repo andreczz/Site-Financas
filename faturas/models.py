@@ -221,6 +221,8 @@ class Compra(models.Model):
     # Parcelas em andamento: compra feita antes de usar o app. Só existem as parcelas a partir
     # desta (as anteriores já foram pagas). Nesse caso, data_compra é o dia do cadastro.
     parcela_inicial = models.PositiveSmallIntegerField(default=1)
+    # Veio da fatura em PDF do banco (a data é a da compra, mesmo nas parcelas em andamento).
+    importada = models.BooleanField(default=False)
     data_compra = models.DateField()
     categoria = models.CharField(max_length=60)
     subcategoria = models.CharField(max_length=60, blank=True)

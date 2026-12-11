@@ -13,6 +13,8 @@
     </nav>
   {% endif %}
 
+  <p class="acao-importar"><a class="link-acao" href="{% url 'faturas:importar' %}?cartao={{ cartao.apelido }}">{% icone "arquivo" %}Importar fatura do banco (PDF)</a></p>
+
   <section class="extrato" aria-labelledby="titulo-fatura">
     <h1 id="titulo-fatura" class="ext-titulo">
       Fatura de {{ ciclo.vencimento|date:"F"|lower }}

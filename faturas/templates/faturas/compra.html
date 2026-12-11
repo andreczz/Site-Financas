@@ -16,7 +16,7 @@
       <span class="conf-valor">{{ compra.valor_total_centavos|brl }}</span>
     </div>
     <dl class="ext-datas">
-      {% if compra.em_andamento %}
+      {% if compra.em_andamento and not compra.importada %}
         <div>{% icone "cal_fecha" %}<dt>Data</dt><dd>Antes de usar o app</dd></div>
       {% else %}
         <div>{% icone "cal_fecha" %}<dt>Data</dt><dd>{{ compra.data_compra|date:"d/m/Y" }}</dd></div>
@@ -39,7 +39,8 @@
   {% if parcelas %}
     <section class="bloco">
       <h2 class="lista-titulo">Em quais faturas entra</h2>
-      {% if compra.em_andamento %}<p class="dica">Cadastrada a partir da parcela {{ compra.parcela_inicial }}. As anteriores já foram pagas e ficam de fora.</p>{% endif %}
+      {% if compra.importada %}<p class="dica">Importada da fatura do banco.{% if compra.em_andamento %} As parcelas antes da {{ compra.parcela_inicial }}ª ficam de fora.{% endif %}</p>
+      {% elif compra.em_andamento %}<p class="dica">Cadastrada a partir da parcela {{ compra.parcela_inicial }}. As anteriores já foram pagas e ficam de fora.</p>{% endif %}
       <ol class="linhas">
         {% for p in parcelas %}
           <li>

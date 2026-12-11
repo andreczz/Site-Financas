@@ -357,3 +357,24 @@ class CorrigirParcelasEmAndamentoForm(SemDoisPontos, forms.Form):
         if categoria is None:
             raise forms.ValidationError("Escolha uma categoria da lista.")
         return categoria
+
+
+class ImportarFaturaForm(SemDoisPontos, forms.Form):
+    """Fatura em PDF do banco. O arquivo e a senha só são usados na leitura, na memória."""
+
+    cartao = forms.ModelChoiceField(label="Cartão", queryset=Cartao.objects.none(), empty_label=None)
+    arquivo = forms.FileField(
+        label="Fatura em PDF",
+        error_messages={"required": "Escolha o arquivo da fatura.", "empty": "O arquivo está vazio."},
+        widget=forms.ClearableFileInput(attrs={"accept": "application/pdf,.pdf"}),
+    )
+    senha = forms.CharField(
+        label="Senha do arquivo", required=False, strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "off", "inputmode": "numeric"}),
+        help_text="A do PDF, que o banco informa (no XP, costumam ser os primeiros dígitos do CPF). Não fica guardada.",
+    )
+
+    def __init__(self, *args, usuario, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["cartao"].queryset = Cartao.objects.do_usuario(usuario)
+        self.fields["cartao"].label_from_instance = lambda c: f"@{c.apelido}"
