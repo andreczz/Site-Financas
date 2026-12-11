@@ -131,8 +131,32 @@ def test_importar_substitui_o_valor_atual_da_fatura(ana):
 @pytestmark_db
 def test_cartao_com_outro_vencimento_e_recusado(ana):
     nu = cadastrar_cartao(ana, apelido="nu", instituicao="Nubank", dia_fechamento=3, dia_vencimento=10)
-    with pytest.raises(ErroLeitura, match="vence no dia 10"):
+    with pytest.raises(ErroLeitura, match="No app, a fatura desse mês do @nu vence em 10/11/2026"):
         planejar(ana, nu, ler_fatura(fatura_xp(), "12345"))
+
+
+@pytestmark_db
+def test_datas_corrigidas_num_cartao_sem_compras_valem_para_tudo(ana):
+    # O caso do teste real: cartão criado com datas erradas e corrigido em seguida.
+    from faturas.servicos import personalizar_cartao
+    xp = cadastrar_cartao(ana, apelido="xp", instituicao="XP", dia_fechamento=10, dia_vencimento=17)
+    troca = personalizar_cartao(ana, xp, date(2026, 12, 11), dia_fechamento=25, dia_vencimento=1)
+    assert troca.correcao and not xp.regras_antigas.exists()
+    plano = planejar(ana, xp, ler_fatura(fatura_xp(), "12345"))
+    assert plano["vencimento"] == "2026-11-01"
+
+
+@pytestmark_db
+def test_troca_de_datas_com_compras_explica_o_motivo(ana):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from faturas.servicos import personalizar_cartao
+    xp = cadastrar_cartao(ana, apelido="xp", instituicao="XP", dia_fechamento=10, dia_vencimento=17)
+    registrar_texto(ana, "mercado 50", cartao_padrao=xp, agora=datetime(2026, 12, 11, 12, tzinfo=ZoneInfo("America/Sao_Paulo")))
+    troca = personalizar_cartao(ana, xp, date(2026, 12, 11), dia_fechamento=25, dia_vencimento=1)
+    assert not troca.correcao and xp.regras_antigas.exists()
+    with pytest.raises(ErroLeitura, match="vence em 17/11/2026, porque o cartão usava outras datas"):
+        planejar(ana, xp, ler_fatura(fatura_xp(), "12345"))
 
 
 # ---------- Telas ----------

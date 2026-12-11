@@ -30,15 +30,29 @@ def ciclo_do_vencimento(cartao, vencimento: date):
     return None
 
 
+def _motivo_vencimento(cartao, vencimento: date) -> str:
+    """Explica por que o vencimento do arquivo não bate com nenhuma fatura do cartão."""
+    inicio = f"O arquivo é da fatura que vence em {vencimento:%d/%m/%Y}."
+    linha = cartao.linha
+    perto = linha.enquadrar(vencimento).ciclo
+    mesmo_mes = [linha.deslocar(perto, k) for k in range(-2, 3)]
+    mesmo_mes = [c for c in mesmo_mes if (c.vencimento.year, c.vencimento.month) == (vencimento.year, vencimento.month)]
+    if not mesmo_mes:
+        return f"{inicio} Esse mês não tem fatura no @{cartao.apelido}. Confira se escolheu o cartão certo."
+    no_app = mesmo_mes[0].vencimento
+    if any(r.ultimo.vencimento >= no_app for r in linha.antigas):
+        return (f"{inicio} No app, a fatura desse mês do @{cartao.apelido} vence em {no_app:%d/%m/%Y}, "
+                f"porque o cartão usava outras datas nessa época. Confira as datas em Cartões.")
+    return (f"{inicio} No app, a fatura desse mês do @{cartao.apelido} vence em {no_app:%d/%m/%Y}. "
+            f"Confira se escolheu o cartão certo ou as datas do cartão em Cartões.")
+
+
 def planejar(usuario, cartao, lida: FaturaLida) -> dict:
     if cartao.usuario_id != usuario.pk:
         raise PermissionDenied
     ciclo = ciclo_do_vencimento(cartao, lida.vencimento)
     if ciclo is None:
-        raise ErroLeitura(
-            f"O arquivo é da fatura que vence em {lida.vencimento:%d/%m/%Y}, mas o cartão "
-            f"@{cartao.apelido} vence no dia {cartao.dia_vencimento}. Confira se escolheu o cartão certo."
-        )
+        raise ErroLeitura(_motivo_vencimento(cartao, lida.vencimento))
     fatura = Fatura.objects.filter(cartao=cartao, vencimento=ciclo.vencimento).first()
     # Procura também nas faturas vizinhas: o fechamento do banco pode cair um dia diferente
     # do cadastrado, e uma compra registrada no app pode ter entrado na fatura ao lado.

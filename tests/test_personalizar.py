@@ -119,6 +119,7 @@ def test_troca_de_datas_remaneja_parcelas_futuras_e_mantem_a_fatura_aberta(ana):
 @pytest.mark.django_db
 def test_trocar_duas_vezes_na_mesma_fatura_nao_duplica_historico(ana):
     xp = _xp(ana)
+    registrar_texto(ana, "mercado 50", cartao_padrao=xp)  # com compra, é troca do banco
     personalizar_cartao(ana, xp, HOJE, dia_fechamento=3, dia_vencimento=15)
     personalizar_cartao(ana, xp, HOJE, dia_fechamento=None, dias_antes_vencimento=7, dia_vencimento=15)
     xp.refresh_from_db()
@@ -178,6 +179,7 @@ def test_banco_outro_pede_o_nome(cliente_ana):
 @pytest.mark.django_db
 def test_tela_personalizar_salva_e_avisa_quando_as_datas_mudam(cliente_ana, ana):
     xp = _xp(ana)
+    registrar_texto(ana, "mercado 50", cartao_padrao=xp)
     pagina = cliente_ana.get(f"/fatura/cartoes/{xp.pk}/editar/").content.decode()
     assert "Personalizar cartão" in pagina and "Aparência" in pagina and 'id="previa-cartao"' in pagina
     resposta = cliente_ana.post(f"/fatura/cartoes/{xp.pk}/editar/", {
@@ -197,6 +199,7 @@ def test_simulacao_diz_a_partir_de_qual_fatura_as_datas_valem(cliente_ana, ana, 
     import faturas.views as v
     monkeypatch.setattr(v, "hoje_do_usuario", lambda usuario: date(2027, 2, 1))
     c = cadastrar_cartao(ana, apelido="nu", instituicao="Nubank", dia_fechamento=3, dia_vencimento=10)
+    registrar_texto(ana, "mercado 50", cartao_padrao=c)
     url = f"/fatura/cartoes/{c.pk}/simular-datas/"
     texto = cliente_ana.get(url, {
         "tipo_fechamento": "dia", "dia_fechamento": "3", "dia_vencimento": "20",
@@ -232,3 +235,30 @@ def test_simulacao_de_cartao_alheio_e_404(client, ana):
 def test_botao_de_informacao_explica_os_tipos_de_fechamento(cliente_ana):
     pagina = cliente_ana.get("/fatura/cartoes/novo/").content.decode()
     assert 'class="info"' in pagina and "Num dia fixo do mês:" in pagina and "Alguns dias antes do vencimento:" in pagina
+
+
+@pytest.mark.django_db
+def test_cartao_sem_compras_corrige_as_datas_e_avisa(cliente_ana, ana):
+    xp = _xp(ana)
+    texto = cliente_ana.get(f"/fatura/cartoes/{xp.pk}/simular-datas/", {
+        "tipo_fechamento": "dia", "dia_fechamento": "3", "dia_vencimento": "15",
+        "compras_no_dia_do_fechamento": "seguinte",
+    }).json()["texto"]
+    assert "ainda não tem compras" in texto and "todas as faturas" in texto
+    resposta = cliente_ana.post(f"/fatura/cartoes/{xp.pk}/editar/", {
+        "apelido": "xp", "banco": "xp", "tipo_fechamento": "dia", "dia_fechamento": "3", "dia_vencimento": "15",
+        "compras_no_dia_do_fechamento": "seguinte", "cor": "azul", "textura": "pontos", "meta": "", "limite": "",
+    }, follow=True)
+    assert "as novas datas valem para todas as faturas" in resposta.content.decode()
+    assert not RegraAnterior.objects.filter(cartao=xp).exists()
+
+
+@pytest.mark.django_db
+def test_correcao_leva_junto_a_fatura_com_valor_atual(ana):
+    xp = cadastrar_cartao(ana, apelido="xp", instituicao="XP", dia_fechamento=10, dia_vencimento=17,
+                          saldo_inicial_centavos=500_00, saldo_inicial_referencia=HOJE)
+    personalizar_cartao(ana, xp, HOJE, dia_fechamento=25, dia_vencimento=1)
+    xp.refresh_from_db()
+    aberta = xp.linha.enquadrar(HOJE).ciclo
+    fatura = Fatura.objects.get(cartao=xp)
+    assert (fatura.vencimento, fatura.saldo_inicial_centavos) == (aberta.vencimento, 500_00)

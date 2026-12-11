@@ -120,8 +120,15 @@ CAMPOS_DO_CICLO = ("dia_fechamento", "dias_antes_vencimento", "dia_vencimento", 
 class TrocaDeDatas:
     """Resultado de uma troca de datas: a última fatura com as datas antigas e a primeira com as novas."""
 
-    ultima_antiga: Ciclo
+    ultima_antiga: Ciclo | None
     primeira_nova: Ciclo
+    # Cartão ainda sem compras: as datas foram corrigidas para todas as faturas.
+    correcao: bool = False
+
+
+def cartao_sem_historico(cartao: Cartao) -> bool:
+    """Nenhuma compra registrada: mudar as datas é corrigir o cadastro, não uma troca do banco."""
+    return not Compra.objects.filter(cartao=cartao).exists()
 
 
 @transaction.atomic
@@ -164,6 +171,8 @@ def _personalizar(cartao: Cartao, hoje: date, dados: dict, usuario) -> "TrocaDeD
         return None
 
     aberta = linha_antiga.enquadrar(hoje).ciclo
+    if cartao_sem_historico(cartao):
+        return _corrigir_datas(cartao, hoje, linha_antiga, aberta)
     # Posição de cada fatura futura na sequência antiga (1 = a seguinte à aberta).
     futuras = list(Fatura.objects.filter(cartao=cartao, vencimento__gt=aberta.vencimento).order_by("vencimento"))
     posicoes = {}
@@ -198,10 +207,37 @@ def _personalizar(cartao: Cartao, hoje: date, dados: dict, usuario) -> "TrocaDeD
     return TrocaDeDatas(ultima_antiga=aberta, primeira_nova=linha_nova.deslocar(aberta, 1))
 
 
+def _corrigir_datas(cartao: Cartao, hoje: date, linha_antiga: Linha, aberta: Ciclo) -> TrocaDeDatas:
+    """Sem compras, nada depende das datas antigas: elas somem e as novas valem para tudo.
+    As faturas que já existem (com o valor atual informado) mantêm a posição em relação à aberta."""
+    faturas = list(Fatura.objects.filter(cartao=cartao).order_by("vencimento"))
+    posicoes = {}
+    for fatura in faturas:
+        ciclo, passo = aberta, 0
+        sentido = 1 if fatura.vencimento >= aberta.vencimento else -1
+        while ciclo.vencimento != fatura.vencimento and abs(passo) < 600:
+            passo += sentido
+            ciclo = linha_antiga.deslocar(aberta, passo)
+        posicoes[fatura.pk] = passo
+    cartao.save()
+    cartao.regras_antigas.all().delete()
+    linha_nova = cartao.linha
+    nova_aberta = linha_nova.enquadrar(hoje).ciclo
+    novos = {f.pk: linha_nova.deslocar(nova_aberta, posicoes[f.pk]) for f in faturas}
+    # Na ordem certa, para nenhuma fatura ocupar por um instante o vencimento de outra.
+    adiante = any(novos[f.pk].vencimento > f.vencimento for f in faturas)
+    for fatura in (reversed(faturas) if adiante else faturas):
+        fatura.fechamento, fatura.vencimento = novos[fatura.pk].fechamento, novos[fatura.pk].vencimento
+        fatura.save(update_fields=["fechamento", "vencimento"])
+    return TrocaDeDatas(ultima_antiga=None, primeira_nova=nova_aberta, correcao=True)
+
+
 def simular_troca(cartao: Cartao, hoje: date, nova: ConfigCartao) -> TrocaDeDatas | None:
     """A partir de qual fatura as novas datas valeriam, sem gravar nada. None se nada muda."""
     if nova == cartao.config:
         return None
+    if cartao_sem_historico(cartao):
+        return TrocaDeDatas(ultima_antiga=None, primeira_nova=Linha(nova, []).enquadrar(hoje).ciclo, correcao=True)
     linha = cartao.linha
     aberta = linha.enquadrar(hoje).ciclo
     antigas = list(linha.antigas)

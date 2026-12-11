@@ -25,7 +25,7 @@ from .models import Cartao, Estorno, Fatura, Parcela
 from .saldos import saldo_da_fatura
 from .servicos import (
     cadastrar_cartao, definir_cartao_padrao, hoje_do_usuario, personalizar_cartao,
-    registrar_parcelas_em_andamento, registrar_texto, simular_troca,
+    cartao_sem_historico, registrar_parcelas_em_andamento, registrar_texto, simular_troca,
 )
 from nucleo.dinheiro import formatar_brl
 
@@ -423,17 +423,23 @@ def _config_do_formulario(form) -> ConfigCartao | None:
 
 
 def _frase_inicio(troca) -> str:
+    if troca.correcao:
+        return "Como o cartão ainda não tem compras, as novas datas valem para todas as faturas."
     venc = troca.primeira_nova.vencimento
     return f"As novas datas valem a partir da fatura de {_nome_mes(venc)}, que vence em {venc:%d/%m/%Y}."
 
 
 def _aviso_datas(cartao, hoje, config) -> str:
+    if cartao_sem_historico(cartao):
+        return "Como o cartão ainda não tem compras, se mudar as datas elas valem para todas as faturas."
     aberta = enquadrar_compra(cartao.linha, hoje).ciclo
     preservado = (
         f"A fatura aberta (vence em {aberta.vencimento:%d/%m/%Y}) e as compras já lançadas não mudam. "
         "Parcelas futuras passam para as novas datas."
     )
     troca = simular_troca(cartao, hoje, config) if config else None
+    if troca is not None and troca.correcao:
+        return _frase_inicio(troca)
     if troca is None:
         return f"Se mudar as datas, as novas valem a partir da próxima fatura. {preservado}"
     return f"{_frase_inicio(troca)} {preservado}"
